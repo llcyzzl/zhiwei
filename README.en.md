@@ -93,7 +93,7 @@ Three helper scripts are included (the .NET SDK must be available):
 
 - Selected text **leaves the machine only when you trigger an action**; no background uploads, no profiling.
 - No telemetry, crash reporting or analytics SDK of any kind.
-- History is a local cache, cleared on exit by default; it can be switched to be kept in settings.
+- History is a local cache, cleared automatically when the app exits; history recording can be disabled in settings.
 - Clipboard history is never read; only a short simulated copy is used when capturing a selection, and all original clipboard formats are restored.
 - Report security issues privately via Issue or email; do not open a public PoC.
 
