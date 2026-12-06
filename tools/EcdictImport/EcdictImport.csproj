@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    ECDICT → 知微精简词典 TSV 的离线生成工具。
+    词典数据不随仓库分发：ECDICT 完整 CSV（约 770k 词条）请用户自行从
+    https://github.com/skywind3000/ECDICT 下载（MIT 许可），再运行本工具生成约 2.7 万条的精简 TSV。
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Zhiwei.Tools.EcdictImport</RootNamespace>
+    <AssemblyName>EcdictImport</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <Description>把 ECDICT 完整 CSV 筛选为知微离线词典 TSV（纯标准库实现，无第三方依赖）。</Description>
+  </PropertyGroup>
+
+</Project>
