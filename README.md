@@ -1,5 +1,7 @@
 # 知微 zhiwei
 
+**简体中文** · [English](https://github.com/llcyzzl/zhiwei/blob/main/README.en.md)
+
 > 有所问，即有所答。
 
 Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠标旁弹出不抢焦点的动作条，即可**打开链接 / 打开路径 / 搜索 / 词典翻译 / 问知乎**，全程不切窗口、不打断阅读。
@@ -22,19 +24,36 @@ Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠
 
 | 能力 | 说明 | 状态 |
 |---|---|---|
-| 划词浮条 | 选中文字后光标旁出现动作条，不抢焦点 | 🚧 规划中 |
-| 打开链接 | 选中 URL 出现「打开链接」，点击后用默认浏览器打开 | 🚧 规划中 |
-| 打开路径 | 选中文件/目录路径出现「打开 / 在文件夹中显示」；exe、bat、脚本只定位 | 🚧 规划中 |
-| 搜索 | 知乎内搜索 / 全网搜索 | 🚧 规划中 |
-| 词典与翻译 | 本地离线词典优先，长句在线翻译并标注引擎 | 🚧 规划中 |
-| 问知乎 | 直答流式回答 + 来源列表 + 追问 | 🚧 规划中 |
-| 设置 | 知乎 Access Secret、引擎选择、历史开关、黑名单 | 🚧 规划中 |
+| 划词浮条 | 选中文字后光标旁出现动作条，不抢焦点 | ✅ 已完成 |
+| 打开链接 | 选中 URL 出现「打开链接」，点击后用默认浏览器打开 | ✅ 已完成 |
+| 打开路径 | 选中文件/目录路径出现「打开 / 在文件夹中显示」；exe、bat、脚本只定位 | ✅ 已完成 |
+| 搜索 | 知乎内搜索 / 全网搜索 | 部分完成：知乎搜索 ✅，全网搜索待接入 |
+| 词典与翻译 | 本地离线词典优先，长句在线翻译并标注引擎 | ✅ 已完成（ECDICT 离线词典 + MyMemory 在线翻译） |
+| 问知乎 | 直答流式回答 + 来源列表 + 追问 | 部分完成：流式回答与来源 ✅，追问待做 |
+| 设置 | 知乎 Access Secret、引擎选择、历史开关、黑名单 | 部分完成：Secret 录入与凭据存储 ✅，其余规划中 |
 
-> 当前版本 `0.1.0` 为工程骨架：解决方案分层、契约接口、单元测试与 CI 已就绪，功能自取词模块起逐项实现。
+> 当前版本 `0.1.0`：划词 → 浮条 → 结果面板的完整链路已打通，知乎搜索、直答流式与在线翻译均完成真实接口联调；
+> 知乎 Access Secret 可在设置页录入并存入 Windows 凭据管理器；追问、历史、托盘与 IAccessible 回退仍在路线图中。
 
 ## 界面预览
 
-暂无成品截图；首个可测版本发布后会补充界面截图。
+<table>
+<tr>
+<td align="center"><img src="assets/screenshots/panel-dict.png" alt="词典卡：ECDICT 离线释义" width="380"><br><sub>词典卡（ECDICT 离线）</sub></td>
+<td align="center"><img src="assets/screenshots/panel-translate.png" alt="在线翻译卡：MyMemory" width="380"><br><sub>在线翻译卡（MyMemory）</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/screenshots/panel-search.png" alt="知乎搜索卡" width="380"><br><sub>知乎搜索卡</sub></td>
+<td align="center"><img src="assets/screenshots/panel-ask.png" alt="问知乎直答卡" width="380"><br><sub>问知乎直答卡（流式 + 来源）</sub></td>
+</tr>
+</table>
+
+设置页（Secret 存 Windows 凭据管理器）：
+
+<img src="assets/screenshots/settings.png" alt="设置页" width="380">
+
+> 词典/翻译为真实接口截图；搜索与问知乎截图为界面示意（联调时当日知乎额度受限，以示例数据渲染同一控件）。
+> 本地也可用 `zhiwei.exe --panel-demo=translate|dict|search|ask` 预览（开发用参数）。
 
 ## 环境要求
 
@@ -46,7 +65,7 @@ Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠
 
 ## 下载与运行
 
-1. 从 Releases 下载 `zhiwei-0.1.0-win-x64.exe`（仓库公开后生效；本地构建产物在 `artifacts/`）。
+1. 从 [Releases](https://github.com/llcyzzl/zhiwei/releases) 下载 `zhiwei-0.1.0-win-x64.exe`（仓库公开后生效；本地构建产物在 `artifacts/`，不入库）。
 2. 双击运行。首次启动如果没有 .NET 10 Desktop Runtime，Windows 会给出提示，按提示安装后重试。
 3. 首次启动进入设置页，可选填入知乎 Access Secret（存 Windows 凭据管理器，不写入配置文件）。
 
@@ -72,6 +91,7 @@ dotnet publish src/Zhiwei.App -c Release -r win-x64 --self-contained false `
 .\scripts\check.ps1      # restore + build(warnaserror) + test
 .\scripts\package.ps1    # 单文件发布到 artifacts/
 .\scripts\dev-run.ps1    # 本地运行
+.\scripts\smoke-live.ps1 --search 固态电池   # 可选：真实知乎接口冒烟（需网络与 Secret）
 ```
 
 ## 使用说明
@@ -79,7 +99,7 @@ dotnet publish src/Zhiwei.App -c Release -r win-x64 --self-contained false `
 1. 在任意应用（Edge/Chrome、微信/QQ、记事本/Word、VS Code 等）中选中文字。
 2. 光标旁出现浮条：链接/路径动作（存在时）→ 搜索 → 词典翻译 → 问知乎 → 设置/历史。
 3. 点击动作打开面板；点击浮条外部或按 `Esc` 关闭。关闭后焦点回到原窗口。
-4. 「问知乎」：来源列表与流式答案同屏，答案可追问、可复制为 Markdown。
+4. 「问知乎」：来源列表与流式答案同屏，答案可复制为 Markdown（追问在后续版本加入）。
 
 ## 配置
 
@@ -127,21 +147,21 @@ dotnet test zhiwei.slnx -c Release
 ## 路线图
 
 - [x] 工程骨架：分层解决方案、契约接口、单元测试、CI、单文件发布
-- [ ] 取词：全局鼠标钩子 + UIA / IAccessible / 剪贴板三级回退
-- [ ] 浮条窗口：NOACTIVATE 定位、点击执行、外部点击/Esc 隐藏
-- [ ] 智能动作：链接/路径识别与执行边界
-- [ ] 词典与翻译：离线词典 + 在线引擎 + 引擎标注
-- [ ] 搜索与问知乎：Connectivity、来源、流式、追问
-- [ ] 设置页、历史、托盘、开机自启（可选）
+- [x] 取词：全局鼠标钩子 + UIA TextPattern / 剪贴板回退（IAccessible 第二级待补）
+- [x] 浮条窗口：NOACTIVATE 定位、点击执行、外部点击/Esc 隐藏
+- [x] 智能动作：链接/路径识别与执行边界
+- [x] 词典与翻译：ECDICT 离线词典 + MyMemory 在线引擎 + 引擎标注
+- [x] 搜索与问知乎：知乎搜索、直答流式、来源可点（全网搜索与追问待补）
+- [x] 设置页（知乎 Secret 录入/验证/删除）、更多动作入口；历史、托盘、开机自启（可选）待做
 - [ ] `--mock` 模式、演示与提交材料
 
 ## 贡献
 
-欢迎 Issue / PR：先开 Issue 说明场景或问题；PR 请保持小步、可构建、带测试；提交信息用中文或英文均可。使用 AI 协作请先读 [`AGENTS.md`](AGENTS.md)。
+欢迎 Issue / PR：先开 Issue 说明场景或问题；PR 请保持小步、可构建、带测试；提交信息用中文或英文均可。使用 AI 协作请先读 [`AGENTS.md`](https://github.com/llcyzzl/zhiwei/blob/main/AGENTS.md)。
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 zhiwei contributors
+[MIT](https://github.com/llcyzzl/zhiwei/blob/main/LICENSE) © 2026 zhiwei contributors
 
 ## 开源与第三方声明
 
@@ -149,7 +169,7 @@ dotnet test zhiwei.slnx -c Release
 - 开发/测试依赖：.NET SDK、xUnit.net（仅开发期使用，不随包分发）。
 - 计划嵌入的数据：ECDICT 词典（MIT）——嵌入精简词库后，发布包会附带其版权与许可声明，并注明裁剪、字段修改。
 - 在线翻译 / 搜索服务：受各自服务条款约束，不属于开源代码分发。
-- 完整清单、署名义务与发布前合规检查见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+- 完整清单、署名义务与发布前合规检查见 [THIRD-PARTY-NOTICES.md](https://github.com/llcyzzl/zhiwei/blob/main/THIRD-PARTY-NOTICES.md)。
 
 ## 致谢
 

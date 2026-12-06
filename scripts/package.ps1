@@ -16,7 +16,13 @@ $outDir = Join-Path $root 'artifacts'
 Push-Location $root
 
 try {
-    if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
+    # 保留 artifacts/dict（离线词典，发布时由 App 项目带进单文件输出）；
+    # 其余旧产物删除，避免上一次 exe/pdb 混入。
+    if (Test-Path $outDir) {
+        Get-ChildItem -LiteralPath $outDir -Force |
+            Where-Object { $_.Name -ne 'dict' } |
+            Remove-Item -Recurse -Force
+    }
 
     Write-Host "== publish single-file ($Runtime, framework-dependent) ==" -ForegroundColor Cyan
     & $dotnet publish 'src/Zhiwei.App/Zhiwei.App.csproj' -c $Configuration -r $Runtime `

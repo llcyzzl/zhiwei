@@ -1,5 +1,7 @@
 # zhiwei · 知微
 
+[简体中文](https://github.com/llcyzzl/zhiwei/blob/main/README.md) · **English**
+
 > Ask on the spot: select a word, get the answer.
 
 A lightweight selection assistant for Windows 11: select text in any app, and a focus-less action bar appears next to the cursor — **open link / open path / search / dictionary & translation / ask Zhihu** — without switching windows or interrupting your reading.
@@ -22,19 +24,37 @@ A lightweight selection assistant for Windows 11: select text in any app, and a 
 
 | Capability | Notes | Status |
 |---|---|---|
-| Selection toolbar | Appears next to the cursor after selecting text, never steals focus | 🚧 planned |
-| Open link | A URL selection shows "Open link"; click to open in the default browser | 🚧 planned |
-| Open path | A file/folder path selection shows "Open / Reveal in folder"; exe, bat and scripts are revealed only | 🚧 planned |
-| Search | Zhihu search / global search | 🚧 planned |
-| Dictionary & translation | Offline dictionary first; long text goes to an online engine and the engine is labeled | 🚧 planned |
-| Ask Zhihu | Streaming answer + source list + follow-ups | 🚧 planned |
-| Settings | Zhihu Access Secret, engine choice, history toggle, blacklist | 🚧 planned |
+| Selection toolbar | Appears next to the cursor after selecting text, never steals focus | ✅ done |
+| Open link | A URL selection shows "Open link"; click to open in the default browser | ✅ done |
+| Open path | A file/folder path selection shows "Open / Reveal in folder"; exe, bat and scripts are revealed only | ✅ done |
+| Search | Zhihu search / global search | partial: Zhihu search ✅, global search pending |
+| Dictionary & translation | Offline dictionary first; long text goes to an online engine and the engine is labeled | ✅ done (ECDICT offline + MyMemory online) |
+| Ask Zhihu | Streaming answer + source list + follow-ups | partial: streaming + sources ✅, follow-ups pending |
+| Settings | Zhihu Access Secret, engine choice, history toggle, blacklist | partial: Secret entry & storage ✅, rest planned |
 
-> Version `0.1.0` is the engineering scaffold: layered solution, contracts, unit tests and CI are in place; features land module by module starting with selection.
+> Version `0.1.0`: the full select → toolbar → result panel flow works, and Zhihu search, streaming answers and online translation are live-tested;
+> the Zhihu Access Secret can be entered in Settings and stored in Windows Credential Manager.
+> Follow-ups, history, tray and the IAccessible fallback are still on the roadmap.
 
 ## Preview
 
-No product screenshots yet; UI screenshots will be added once the first testable build is out.
+<table>
+<tr>
+<td align="center"><img src="assets/screenshots/panel-dict.png" alt="Dictionary card: offline ECDICT" width="380"><br><sub>Dictionary card (offline ECDICT)</sub></td>
+<td align="center"><img src="assets/screenshots/panel-translate.png" alt="Online translation card: MyMemory" width="380"><br><sub>Online translation card (MyMemory)</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="assets/screenshots/panel-search.png" alt="Zhihu search card" width="380"><br><sub>Zhihu search card</sub></td>
+<td align="center"><img src="assets/screenshots/panel-ask.png" alt="Ask-Zhihu streaming card" width="380"><br><sub>Ask-Zhihu card (streaming + sources)</sub></td>
+</tr>
+</table>
+
+Settings page (the Secret is stored in Windows Credential Manager):
+
+<img src="assets/screenshots/settings.png" alt="Settings page" width="380">
+
+> Dictionary/translation are real API screenshots; search and ask-Zhihu images are UI mockups rendered by the same controls with sample data (the daily Zhihu quota was exhausted during integration testing).
+> You can also preview locally with `zhiwei.exe --panel-demo=translate|dict|search|ask` (development flag).
 
 ## Requirements
 
@@ -46,7 +66,7 @@ No product screenshots yet; UI screenshots will be added once the first testable
 
 ## Download and run
 
-1. Download `zhiwei-0.1.0-win-x64.exe` from Releases (available once the repository is public; local builds land in `artifacts/`).
+1. Download `zhiwei-0.1.0-win-x64.exe` from [Releases](https://github.com/llcyzzl/zhiwei/releases) (available once the repository is public; local builds land in `artifacts/`, not committed).
 2. Run it. If the .NET 10 Desktop Runtime is missing, Windows shows a prompt — install it and retry.
 3. On first launch the settings page opens; optionally paste your Zhihu Access Secret (stored in Windows Credential Manager, never written to a config file).
 
@@ -72,6 +92,7 @@ Three helper scripts are included (the .NET SDK must be available):
 .\scripts\check.ps1      # restore + build(warnaserror) + test
 .\scripts\package.ps1    # single-file publish to artifacts/
 .\scripts\dev-run.ps1    # run the app locally
+.\scripts\smoke-live.ps1 --search 固态电池   # optional: live Zhihu smoke test (network + Secret required)
 ```
 
 ## Usage
@@ -79,7 +100,7 @@ Three helper scripts are included (the .NET SDK must be available):
 1. Select text in any app (Edge/Chrome, WeChat/QQ, Notepad/Word, VS Code, ...).
 2. A toolbar appears next to the cursor: link/path actions (when present) → search → dictionary/translate → ask Zhihu → settings/history.
 3. Click an action to open the panel; click outside the toolbar or press `Esc` to close. Focus returns to the original window.
-4. Ask Zhihu shows the source list and a streaming answer side by side; answers can be followed up and copied as Markdown.
+4. Ask Zhihu shows the source list and a streaming answer side by side; answers can be copied as Markdown (follow-ups come in a later version).
 
 ## Configuration
 
@@ -127,21 +148,21 @@ dotnet test zhiwei.slnx -c Release
 ## Roadmap
 
 - [x] Scaffold: layered solution, contracts, unit tests, CI, single-file publish
-- [ ] Selection: global mouse hook + UIA / IAccessible / clipboard fallback
-- [ ] Toolbar window: NOACTIVATE positioning, click execution, outside-click/Esc hiding
-- [ ] Smart actions: link/path recognition and execution boundaries
-- [ ] Dictionary and translation: offline dictionary + online engine + engine labels
-- [ ] Search and ask Zhihu: connectivity, sources, streaming, follow-ups
-- [ ] Settings, history, tray, optional autostart
+- [x] Selection: global mouse hook + UIA TextPattern / clipboard fallback (IAccessible second level pending)
+- [x] Toolbar window: NOACTIVATE positioning, click execution, outside-click/Esc hiding
+- [x] Smart actions: link/path recognition and execution boundaries
+- [x] Dictionary and translation: ECDICT offline dictionary + MyMemory online engine + engine labels
+- [x] Search and ask Zhihu: Zhihu search, streaming answers, clickable sources (global search and follow-ups pending)
+- [x] Settings page (Zhihu Secret entry/verify/delete), More action entry; history, tray, optional autostart pending
 - [ ] `--mock` mode, demo and submission materials
 
 ## Contributing
 
-Issues and PRs are welcome: open an Issue describing the scenario or problem first; keep PRs small, buildable and tested; commit messages may be Chinese or English. When using AI assistance, read [`AGENTS.md`](AGENTS.md) first.
+Issues and PRs are welcome: open an Issue describing the scenario or problem first; keep PRs small, buildable and tested; commit messages may be Chinese or English. When using AI assistance, read [`AGENTS.md`](https://github.com/llcyzzl/zhiwei/blob/main/AGENTS.md) first.
 
 ## License
 
-[MIT](LICENSE) © 2026 zhiwei contributors
+[MIT](https://github.com/llcyzzl/zhiwei/blob/main/LICENSE) © 2026 zhiwei contributors
 
 ## Open source and third-party notices
 
@@ -149,7 +170,7 @@ Issues and PRs are welcome: open an Issue describing the scenario or problem fir
 - Development/test dependencies: .NET SDK, xUnit.net (development only, not distributed).
 - Planned embedded data: the ECDICT dictionary (MIT) — once a trimmed dictionary ships, the release will include its copyright and license notice together with a description of modifications.
 - Online translation / search services: governed by their own terms of service; they are not open-source code distributions.
-- The full list, attribution obligations and pre-release compliance checklist are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+- The full list, attribution obligations and pre-release compliance checklist are in [THIRD-PARTY-NOTICES.md](https://github.com/llcyzzl/zhiwei/blob/main/THIRD-PARTY-NOTICES.md).
 
 ## Acknowledgements
 

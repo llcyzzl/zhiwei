@@ -1,0 +1,239 @@
+<Window x:Class="Zhiwei.App.Settings.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="知微设置"
+        Width="420"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#FFFFFF"
+        FontFamily="Segoe UI Variable Text, Microsoft YaHei UI, Segoe UI"
+        FontSize="13"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        Loaded="OnWindowLoaded">
+
+    <!-- 说明：设置窗口只负责「录入 / 删除 Secret」与「验证」；Secret 值不写标题、日志、文件，
+         全部经 ISecretStore（Windows 凭据管理器）保存。视觉 token 与结果面板同源（docs/01 §8.7 浅色）。 -->
+    <Window.Resources>
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#1F2328" />
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#6E7781" />
+        <SolidColorBrush x:Key="DividerBrush" Color="#D8DEE4" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#F6F8FA" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#0084FF" />
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#0070DB" />
+        <SolidColorBrush x:Key="AccentPressedBrush" Color="#0062C4" />
+        <SolidColorBrush x:Key="SuccessBrush" Color="#1A7F37" />
+        <SolidColorBrush x:Key="WarningBrush" Color="#9A6700" />
+        <SolidColorBrush x:Key="DangerBrush" Color="#B42318" />
+        <SolidColorBrush x:Key="DangerSoftBrush" Color="#FDECEA" />
+
+        <Style x:Key="SettingsPrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="16,7" />
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource AccentHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource AccentPressedBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SettingsSecondaryButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="ButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonBorder" Property="Background" Value="{StaticResource DangerSoftBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonBorder" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SettingsPasswordBoxStyle" TargetType="PasswordBox">
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="{StaticResource DividerBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontFamily" Value="Cascadia Mono, Consolas, Courier New" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="PasswordBox">
+                        <Border x:Name="BoxBorder"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="BoxBorder" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="BoxBorder" Property="Opacity" Value="0.6" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="24,20,24,18">
+        <StackPanel>
+            <TextBlock Text="知乎连接"
+                       FontSize="18"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Margin="0,6,0,0"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Text="配置知乎开放平台 Access Secret，搜索结果与「问知乎」直答共用这一份凭据。" />
+
+            <!-- 当前状态：已配置 / 未配置（只显示布尔状态，不显示 Secret 内容） -->
+            <Border Margin="0,16,0,0"
+                    Padding="14,11"
+                    Background="{StaticResource SurfaceBrush}"
+                    BorderBrush="{StaticResource DividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse x:Name="ConfiguredDot"
+                             Width="8"
+                             Height="8"
+                             Margin="0,0,8,0"
+                             VerticalAlignment="Center"
+                             Fill="{StaticResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="ConfiguredStatusText"
+                               AutomationProperties.AutomationId="ConfiguredStatusText"
+                               Text="读取中…"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Margin="0,16,0,6"
+                       Text="Access Secret"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+            <PasswordBox x:Name="SecretBox"
+                         AutomationProperties.AutomationId="SecretBox"
+                         AutomationProperties.Name="知乎 Access Secret"
+                         Style="{StaticResource SettingsPasswordBoxStyle}"
+                         KeyDown="OnSecretKeyDown" />
+            <TextBlock Margin="0,6,0,0"
+                       Text="复制 40 位十六进制 Secret 粘贴到上方；获取地址：https://developer.zhihu.com/profile"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+
+            <TextBlock Margin="0,14,0,4"
+                       Text="存储位置（只读）"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+            <TextBox AutomationProperties.AutomationId="SecretTargetName"
+                     AutomationProperties.Name="凭据条目名"
+                     Text="zhiwei/zhihu_access_secret"
+                     IsReadOnly="True"
+                     IsTabStop="False"
+                     Background="{StaticResource SurfaceBrush}"
+                     BorderBrush="{StaticResource DividerBrush}"
+                     BorderThickness="1"
+                     Padding="10,6"
+                     FontFamily="Cascadia Mono, Consolas, Courier New"
+                     FontSize="12"
+                     Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Margin="0,6,0,0"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Text="Secret 仅存 Windows 凭据管理器（条目 zhiwei/zhihu_access_secret），不会写入配置文件、日志或截图。" />
+
+            <!-- 操作状态行（保存/验证/删除的结果） -->
+            <TextBlock x:Name="StatusText"
+                       AutomationProperties.AutomationId="StatusText"
+                       AutomationProperties.LiveSetting="Polite"
+                       Margin="0,14,0,0"
+                       MinHeight="20"
+                       TextWrapping="Wrap"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Text="" />
+
+            <Grid Margin="0,16,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="DeleteButton"
+                        Grid.Column="0"
+                        AutomationProperties.AutomationId="DeleteButton"
+                        Content="删除"
+                        Style="{StaticResource SettingsSecondaryButtonStyle}"
+                        Click="OnDeleteClick"
+                        ToolTip="删除已保存的知乎 Access Secret" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="SaveButton"
+                            AutomationProperties.AutomationId="SaveButton"
+                            Content="保存并验证"
+                            Style="{StaticResource SettingsPrimaryButtonStyle}"
+                            Click="OnSaveClick"
+                            ToolTip="保存到 Windows 凭据管理器，并发起一次只读搜索验证（8 秒超时）" />
+                </StackPanel>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</Window>

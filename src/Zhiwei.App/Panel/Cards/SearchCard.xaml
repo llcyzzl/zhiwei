@@ -1,0 +1,105 @@
+<UserControl x:Class="Zhiwei.App.Panel.Cards.SearchCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True"
+             SnapsToDevicePixels="True">
+    <!-- 搜索卡：最多 10 条知乎结果（标题可点、摘要 2 行、作者 + 分隔线）。 -->
+    <Grid>
+        <!-- 加载骨架（3 条） -->
+        <StackPanel x:Name="LoadingPanel" Visibility="Collapsed">
+            <StackPanel Margin="0,0,0,14">
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="300" Margin="0,0,0,6" />
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="360" Height="10" Margin="0,0,0,4" />
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="120" Height="10" />
+            </StackPanel>
+            <StackPanel Margin="0,0,0,14">
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="260" Margin="0,0,0,6" />
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="330" Height="10" Margin="0,0,0,4" />
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="100" Height="10" />
+            </StackPanel>
+            <StackPanel>
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="280" Margin="0,0,0,6" />
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="350" Height="10" Margin="0,0,0,4" />
+                <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="140" Height="10" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- 结果列表 -->
+        <ItemsControl x:Name="ResultsList" Visibility="Collapsed">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,0,10">
+                        <Button Style="{DynamicResource PanelResultTitleButtonStyle}"
+                                Tag="{Binding Url}"
+                                Click="OnItemClicked">
+                            <TextBlock Text="{Binding Title}"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource PanelPrimaryTextBrush}" />
+                        </Button>
+                        <TextBlock Text="{Binding Excerpt}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource PanelSecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   LineHeight="18"
+                                   Margin="2,2,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasExcerpt}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding AuthorLine}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource PanelSecondaryTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="2,2,0,0">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasAuthor}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Border Height="1"
+                                Background="{DynamicResource PanelDividerBrush}"
+                                Margin="0,8,0,0" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- 空结果 -->
+        <StackPanel x:Name="EmptyPanel" Visibility="Collapsed">
+            <TextBlock x:Name="EmptyText"
+                       Text="未找到相关结果"
+                       Style="{DynamicResource PanelSecondaryTextStyle}" />
+        </StackPanel>
+
+        <!-- 错误 -->
+        <StackPanel x:Name="ErrorPanel" Visibility="Collapsed">
+            <TextBlock x:Name="ErrorTitleText"
+                       Style="{DynamicResource PanelTitleTextStyle}"
+                       FontSize="14" />
+            <TextBlock x:Name="ErrorMessageText"
+                       Style="{DynamicResource PanelSecondaryTextStyle}"
+                       Margin="0,4,0,0" />
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Margin="0,10,0,0">
+                <Button x:Name="ErrorRetryButton"
+                        Content="重试"
+                        Style="{DynamicResource PanelSecondaryButtonStyle}"
+                        Click="OnRetryClicked" />
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</UserControl>

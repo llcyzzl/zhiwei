@@ -1,0 +1,178 @@
+<UserControl x:Class="Zhiwei.App.Panel.Cards.AskZhihuCard"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Focusable="True"
+             SnapsToDevicePixels="True">
+    <!--
+        问知乎（直答）卡：
+        来源区（另发一次搜索取前 3 条）+ 思考区（可折叠）+ 流式正文 + AI 标注页脚。
+        正文由 MarkdownRenderer 渲染到只读 RichTextBox（允许选择复制）。
+    -->
+    <StackPanel>
+        <!-- 来源区 -->
+        <StackPanel x:Name="SourceSection" Margin="0,0,0,12">
+            <TextBlock Text="来源"
+                       Style="{DynamicResource PanelSectionLabelStyle}"
+                       Margin="0,0,0,5" />
+
+            <StackPanel x:Name="SourceSkeleton">
+                <DockPanel Margin="0,0,0,8">
+                    <Border Width="14" Height="12" CornerRadius="3" Background="{DynamicResource PanelSkeletonBrush}" Margin="0,2,8,0" VerticalAlignment="Top" />
+                    <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="300" Height="11" />
+                </DockPanel>
+                <DockPanel Margin="0,0,0,8">
+                    <Border Width="14" Height="12" CornerRadius="3" Background="{DynamicResource PanelSkeletonBrush}" Margin="0,2,8,0" VerticalAlignment="Top" />
+                    <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="250" Height="11" />
+                </DockPanel>
+                <DockPanel>
+                    <Border Width="14" Height="12" CornerRadius="3" Background="{DynamicResource PanelSkeletonBrush}" Margin="0,2,8,0" VerticalAlignment="Top" />
+                    <Border Style="{DynamicResource PanelSkeletonBarStyle}" Width="280" Height="11" />
+                </DockPanel>
+            </StackPanel>
+
+            <ItemsControl x:Name="SourceList" Visibility="Collapsed">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,0,0,6">
+                            <TextBlock DockPanel.Dock="Left"
+                                       Text="{Binding NumberText}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource PanelAccentBrush}"
+                                       Margin="0,1,7,0"
+                                       VerticalAlignment="Top" />
+                            <StackPanel>
+                                <Button Style="{DynamicResource PanelResultTitleButtonStyle}"
+                                        Tag="{Binding Url}"
+                                        Click="OnSourceClicked">
+                                    <TextBlock Text="{Binding Title}"
+                                               FontSize="12"
+                                               TextWrapping="Wrap"
+                                               Foreground="{DynamicResource PanelPrimaryTextBrush}" />
+                                </Button>
+                                <TextBlock Text="{Binding AuthorLine}"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource PanelSecondaryTextBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="2,1,0,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasAuthor}" Value="False">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock x:Name="SourceUnavailable"
+                       Text="来源暂不可用"
+                       Style="{DynamicResource PanelSecondaryTextStyle}"
+                       Visibility="Collapsed" />
+        </StackPanel>
+
+        <Border Height="1"
+                Background="{DynamicResource PanelDividerBrush}"
+                Margin="0,0,0,12" />
+
+        <!-- 思考过程（可折叠） -->
+        <StackPanel x:Name="ThinkingSection" Visibility="Collapsed" Margin="0,0,0,10">
+            <Button x:Name="ThinkingToggleButton"
+                    Content="思考过程"
+                    Style="{DynamicResource PanelLinkButtonStyle}"
+                    HorizontalAlignment="Left"
+                    Click="OnThinkingToggleClicked" />
+            <Border x:Name="ThinkingBox"
+                    Background="{DynamicResource PanelSurfaceBrush}"
+                    CornerRadius="6"
+                    Padding="8,6"
+                    Margin="0,4,0,0">
+                <TextBlock x:Name="ThinkingText"
+                           FontSize="12"
+                           Foreground="{DynamicResource PanelSecondaryTextBrush}"
+                           TextWrapping="Wrap"
+                           LineHeight="18" />
+            </Border>
+        </StackPanel>
+
+        <!-- 正文 -->
+        <RichTextBox x:Name="AnswerBox"
+                     IsReadOnly="True"
+                     IsReadOnlyCaretVisible="False"
+                     IsDocumentEnabled="True"
+                     IsUndoEnabled="False"
+                     BorderThickness="0"
+                     Background="Transparent"
+                     Padding="0"
+                     FontSize="13"
+                     VerticalScrollBarVisibility="Disabled"
+                     HorizontalScrollBarVisibility="Disabled"
+                     SnapsToDevicePixels="True" />
+
+        <TextBlock x:Name="AnswerPlaceholder"
+                   Text="正在生成回答…"
+                   Style="{DynamicResource PanelSecondaryTextStyle}"
+                   Margin="0,2,0,0" />
+
+        <TextBlock x:Name="StateText"
+                   Style="{DynamicResource PanelSecondaryTextStyle}"
+                   Margin="0,8,0,0"
+                   Visibility="Collapsed" />
+
+        <!-- 流中/流结束错误 -->
+        <Border x:Name="ErrorPanel"
+                Background="{DynamicResource PanelErrorSoftBrush}"
+                CornerRadius="6"
+                Padding="10,8"
+                Margin="0,10,0,0"
+                Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock x:Name="ErrorTitleText"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource PanelErrorBrush}" />
+                <TextBlock x:Name="ErrorMessageText"
+                           FontSize="12"
+                           Foreground="{DynamicResource PanelPrimaryTextBrush}"
+                           TextWrapping="Wrap"
+                           Margin="0,3,0,0" />
+                <Button x:Name="ErrorRetryButton"
+                        Content="重试"
+                        Style="{DynamicResource PanelSecondaryButtonStyle}"
+                        HorizontalAlignment="Right"
+                        Margin="0,8,0,0"
+                        Click="OnRetryClicked" />
+            </StackPanel>
+        </Border>
+
+        <!-- 页脚：AI 标注（必须）+ 操作 -->
+        <DockPanel x:Name="FooterPanel" Margin="0,12,0,0" LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        Margin="8,0,0,0">
+                <Button x:Name="StopButton"
+                        Content="停止"
+                        Style="{DynamicResource PanelSecondaryButtonStyle}"
+                        Margin="0,0,6,0"
+                        Visibility="Collapsed"
+                        Click="OnStopClicked" />
+                <Button x:Name="CopyButton"
+                        Content="复制"
+                        Style="{DynamicResource PanelSecondaryButtonStyle}"
+                        Visibility="Collapsed"
+                        Click="OnCopyClicked" />
+            </StackPanel>
+            <TextBlock x:Name="AiLabelText"
+                       Text="本回答由 AI 生成 · zhida-fast-1p5（快速模式）"
+                       Style="{DynamicResource PanelSecondaryTextStyle}"
+                       VerticalAlignment="Center" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

@@ -3,6 +3,8 @@ using System.IO;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using Zhiwei.App.Panel;
+using Zhiwei.App.Services;
 using Zhiwei.Core;
 using Zhiwei.Core.Actions;
 using Zhiwei.Core.Contracts;
@@ -27,6 +29,9 @@ public partial class App : Application
 {
     private const string ShowMainArgument = "--show-main";
     private const string SmokeTestArgument = "--smoke-test";
+    private const string PanelDemoArgument = "--panel-demo";
+    private const string PanelCaptureArgument = "--panel-capture";
+    private const string ShowSettingsArgument = "--show-settings";
     private const int MouseHideGraceMs = 250;
     private static readonly TimeSpan SmokeTimeout = TimeSpan.FromSeconds(5);
 
@@ -34,10 +39,13 @@ public partial class App : Application
     private readonly UiaSelectionCapture _uiaSelection = new();
     private readonly SelectionActionPlanner _actionPlanner = new();
     private readonly IShellLauncher _shellLauncher = new ShellLauncher();
+    private readonly AppServices _services = new();
     private MouseHookService? _mouseHook;
     private EscapeHookService? _escapeHook;
     private ToolbarWindow? _toolbar;
     private MainWindow? _mainWindow;
+    private ResultPanelWindow? _panel;
+    private nint _panelPreviousForeground;
     private ActionPlan _currentPlan = ActionPlan.Empty;
     private long _toolbarShownAt;
     private int _captureInProgress;
@@ -78,6 +86,27 @@ public partial class App : Application
         {
             Trace.WriteLine("[app] zhiwei started (hidden)。用 --show-main 打开手动测试窗口。");
         }
+
+        // 手动验收用：--panel-demo=<translate|search|ask> 在光标处打开结果面板（发布版也可用，纯本地演示文本）。
+        var panelDemo = GetArgumentValue(e.Args, PanelDemoArgument);
+        if (!_smokeTest && !string.IsNullOrWhiteSpace(panelDemo))
+        {
+            Dispatcher.BeginInvoke(new Action(() => ShowPanelDemo(panelDemo)), DispatcherPriority.ApplicationIdle);
+        }
+
+        // 开发/验收用：--panel-capture=<png> 把结果面板渲染成截图；--show-settings 打开设置窗口。
+        // 具体实现位于可选文件（Panel/PanelCapture.cs、Settings/App.Settings.cs），未实现时调用会被编译器移除。
+        var panelCapture = GetArgumentValue(e.Args, PanelCaptureArgument);
+        if (!_smokeTest && !string.IsNullOrWhiteSpace(panelCapture))
+        {
+            Dispatcher.BeginInvoke(
+                new Action(() => RunPanelCapture(panelCapture)),
+                DispatcherPriority.ApplicationIdle);
+        }
+        else if (!_smokeTest && HasArgument(e.Args, ShowSettingsArgument))
+        {
+            Dispatcher.BeginInvoke(new Action(() => ShowSettingsWindow()), DispatcherPriority.ApplicationIdle);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -103,6 +132,26 @@ public partial class App : Application
         _mouseHook = null;
         _escapeHook?.Dispose();
         _escapeHook = null;
+
+        try
+        {
+            _panel?.Close();
+            _panel = null;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[app] panel close failed: {ex}");
+        }
+
+        try
+        {
+            _services.Dispose();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[app] services dispose failed: {ex}");
+        }
+
         base.OnExit(e);
     }
 
@@ -365,13 +414,118 @@ public partial class App : Application
             return;
         }
 
-        // 搜索/翻译/知乎/更多面板尚未实现：保留事件，在浮条内给「功能开发中」状态；
-        // 不崩溃、不发起网络请求、不执行任何动作（docs/01 D-019 的动作顺序保持不变）。
+        // 「更多」= 打开设置窗口（docs/01 §8.1 设置入口；面板与设置互斥，先收起浮条）。
+        if (e.Action == ToolbarAction.More)
+        {
+            _toolbar?.HideToolbar();
+            ShowSettingsWindow();
+            return;
+        }
+
+        // 结果面板（docs/01 §8.4）：搜索 / 翻译 / 问知乎（含「看山」）统一在光标处打开面板。
+        var mode = e.Action switch
+        {
+            ToolbarAction.Search => PanelMode.Search,
+            ToolbarAction.Translate => PanelMode.Translate,
+            ToolbarAction.AskZhihu or ToolbarAction.KanShan => PanelMode.AskZhihu,
+            _ => (PanelMode?)null,
+        };
+
+        if (mode is { } targetMode)
+        {
+            OpenResultPanel(e.Text, targetMode);
+            return;
+        }
+
+        // 「更多」等其余动作：保留事件，在浮条内给状态提示；不崩溃、不发起网络请求。
         var name = GetActionDisplayName(e.Action);
         Trace.WriteLine($"[toolbar] action not implemented yet: {e.Action}");
         _toolbar?.ShowStatus($"「{name}」功能开发中");
         _mainWindow?.SetStatus($"「{name}」功能开发中（面板尚未接入，动作未执行）");
     }
+
+    // ===================== 结果面板 =====================
+
+    private void OpenResultPanel(string text, PanelMode mode)
+    {
+        if (_toolbar is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            _toolbar.ShowStatus("没有可处理的文本", isError: true);
+            return;
+        }
+
+        try
+        {
+            _panel ??= CreateResultPanel();
+            // 浮条是 WS_EX_NOACTIVATE，点击它不会改变前台窗口；这里记录用户原窗口以便关闭面板后还原焦点。
+            _panelPreviousForeground = DisplayInfo.GetForegroundWindow();
+
+            _toolbar.HideToolbar();
+            _panel.ShowPanel(text, mode, onClosed: () => Trace.WriteLine($"[panel] closed mode={mode}"));
+            _mainWindow?.SetStatus($"面板已打开（{DescribePanelMode(mode)}，{text.Length} 字）");
+            Trace.WriteLine($"[panel] opened mode={mode} textLen={text.Length}");
+        }
+        catch (Exception ex)
+        {
+            // 面板失败不能让取词主流程崩溃：退回浮条状态提示。
+            Trace.TraceError($"[panel] open failed: {ex}");
+            _toolbar.ShowStatus("面板打开失败", isError: true);
+            _mainWindow?.SetStatus($"面板打开失败：{ex.Message}", isError: true);
+        }
+    }
+
+    private ResultPanelWindow CreateResultPanel()
+    {
+        var dependencies = new ResultPanelDependencies(
+            Dictionary: _services.Dictionary,
+            Translation: _services.Translation,
+            Search: _services.ZhihuSearch,
+            Answer: _services.ZhihuAnswer,
+            OpenUrl: url => _shellLauncher.Launch(new ShellAction(ShellActionKind.OpenUrl, url)),
+            RestoreForegroundFocus: RestorePanelPreviousForeground,
+            CopyToClipboard: text =>
+            {
+                if (!_clipboard.TryPutText(text, out var error))
+                {
+                    Trace.TraceWarning($"[panel] clipboard write failed win32={error}");
+                }
+
+                return Task.CompletedTask;
+            });
+
+        var panel = new ResultPanelWindow(dependencies);
+        // WPF 窗口关闭后不能再次 Show：面板自己会在 Closing 里还原焦点，这里只负责清引用以便下次新建。
+        panel.Closed += (_, _) => _panel = null;
+        return panel;
+    }
+
+    private void RestorePanelPreviousForeground()
+    {
+        var previous = _panelPreviousForeground;
+        _panelPreviousForeground = 0;
+        if (previous == 0)
+        {
+            return;
+        }
+
+        if (!WindowInterop.TrySetForeground(previous))
+        {
+            Trace.WriteLine("[panel] foreground restore skipped (window gone or denied)");
+        }
+    }
+
+    private static string DescribePanelMode(PanelMode mode) => mode switch
+    {
+        PanelMode.Search => "搜索",
+        PanelMode.Translate => "词典/翻译",
+        PanelMode.AskZhihu => "问知乎",
+        _ => mode.ToString(),
+    };
 
     /// <summary>执行当前识别到的链接/路径动作（真实 Shell 调用在 <see cref="ShellLauncher"/>）。</summary>
     private void ExecuteCurrentShellAction()
@@ -615,6 +769,44 @@ public partial class App : Application
     private static bool HasArgument(string[] args, string expected) =>
         args.Any(arg => string.Equals(arg, expected, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>读取 <c>--name=value</c> 形式的参数值；不存在返回 null。</summary>
+    private static string? GetArgumentValue(string[] args, string name)
+    {
+        var prefix = name + "=";
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            {
+                return arg[prefix.Length..];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>手动验收面板：<c>--panel-demo=translate|search|ask</c>，用演示文本走真实打开路径。</summary>
+    private void ShowPanelDemo(string request)
+    {
+        var (mode, text) = request.Trim().ToLowerInvariant() switch
+        {
+            "translate" or "translation" => (PanelMode.Translate, "固态电池的能量密度是传统锂电池的 2-3 倍，但循环寿命和成本仍是量产瓶颈。"),
+            "dict" or "word" => (PanelMode.Translate, "resilient"),
+            "search" => (PanelMode.Search, "固态电池"),
+            "ask" or "zhihu" => (PanelMode.AskZhihu, "固态电池为什么难量产？"),
+            _ => ((PanelMode?)null, string.Empty),
+        };
+
+        if (mode is { } targetMode)
+        {
+            OpenResultPanel(text, targetMode);
+        }
+        else
+        {
+            Trace.TraceWarning($"[panel-demo] 未知模式：{request}（可用 translate|search|ask）");
+            _mainWindow?.SetStatus($"未知面板演示模式：{request}", isError: true);
+        }
+    }
+
     /// <summary>
     /// 排查用：设置环境变量 ZHIWEI_TRACE_FILE 后把 Trace 输出追加到文件（默认只进调试器输出）。
     /// 不记录取词正文/密钥；仅用于本地诊断，发布包不需要。
@@ -690,4 +882,10 @@ public partial class App : Application
         bool Restored);
 
     private sealed record SmokeFailure(int Code, string Message);
+
+    /// <summary>开发验收：把结果面板渲染为 PNG（见 --panel-capture，实现位于 Panel/PanelCapture.cs）。</summary>
+    partial void RunPanelCapture(string outputPath);
+
+    /// <summary>打开设置窗口（见 --show-settings，实现位于 Settings/App.Settings.cs）。</summary>
+    partial void ShowSettingsWindow();
 }

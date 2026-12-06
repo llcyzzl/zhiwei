@@ -5,6 +5,19 @@
     <ProjectReference Include="..\Zhiwei.Native\Zhiwei.Native.csproj" />
   </ItemGroup>
 
+  <!-- 词典数据不入库：存在 artifacts/dict/dict.tsv 时自动带到输出目录（docs/01 §6）。 -->
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\dict\dict.tsv')">
+    <None Include="$(MSBuildThisFileDirectory)..\..\artifacts\dict\dict.tsv"
+          Link="dict\dict.tsv"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(MSBuildThisFileDirectory)..\..\artifacts\dict\LICENSE.ecdict.txt"
+          Link="dict\LICENSE.ecdict.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\dict\LICENSE.ecdict.txt')" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
