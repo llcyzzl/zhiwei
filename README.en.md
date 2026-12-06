@@ -1,6 +1,6 @@
 # zhiwei · 知微
 
-[简体中文](https://github.com/llcyzzl/zhiwei/blob/main/README.md) · **English**
+[简体中文](https://github.com/llcyzzl/zhiwei) · **English**
 
 > Ask on the spot: select a word, get the answer.
 
