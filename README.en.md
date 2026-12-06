@@ -37,6 +37,33 @@ A lightweight selection assistant for Windows 11: select text in any app, and a 
 > the Zhihu Access Secret can be entered in Settings and stored in Windows Credential Manager.
 > Follow-ups, history and the IAccessible fallback are still on the roadmap.
 
+## Planned features (future versions)
+
+> The features below are **not part of the v0.1 submission**. They are scheduled in the roadmap and will ship version by version; none of them will be mocked or shown as placeholders in the UI before implementation.
+
+**v0.2 (next feature release)**
+
+- **Multi-turn follow-ups**: continue asking inside the Zhihu answer panel with context and sources preserved.
+- **History & favorites**: recent actions (local disk cache, **wiped when the app closes**), favorite answers; can be disabled/cleared, never exported or uploaded (D-030).
+- **KanShan entry differentiation**: KanShan becomes the brand/companion entry (e.g. deep mode or a welcome state) while "Ask Zhihu" asks directly, so the two entries no longer behave identically.
+- **Settings expansion**: translation engine selection/switches, history/cache switch and clearing, blocklist management, launch at login.
+- **Selection fallback**: second-level IAccessible fallback for legacy apps without UI Automation.
+- **Offline translation**: on-demand local NMT model so whole sentences translate without network.
+- **Multi-engine translation**: engine selection with automatic failover.
+- **Appearance**: light/dark following the system (dark tokens already defined, not yet enabled).
+
+**v0.3**
+
+- Rich result area: tables and formulas (evaluating WebView2).
+- Action plugins: user-defined action packs.
+- Knowledge-base retrieval from local documents/notes.
+
+**v1.0**
+
+- Signed installer and auto-update.
+- Windows 10 compatibility verification.
+- Optional anonymous telemetry (off by default).
+
 ## Preview
 
 <table>
