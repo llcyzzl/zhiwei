@@ -1,3 +1,5 @@
+using Zhiwei.Native.Interop;
+
 namespace Zhiwei.Native;
 
 /// <summary>
@@ -7,6 +9,12 @@ namespace Zhiwei.Native;
 public static class NativePlatform
 {
     public static bool IsWindows => OperatingSystem.IsWindows();
+
+    /// <summary>
+    /// 冒烟测试用：把控制台输出接到父进程（例如从 PowerShell 启动 zhiwei.exe --smoke-test）。
+    /// 没有父控制台时返回 false，不影响功能。
+    /// </summary>
+    public static bool TryAttachParentConsole() => NativeMethods.TryAttachParentConsole();
 
     /// <summary>浮条窗口样式：不抢焦点 + 工具窗 + 置顶。值见 docs/02 §6。</summary>
     public const uint WsExToolWindow = 0x00000080;

@@ -1,24 +1,75 @@
 <Window x:Class="Zhiwei.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="知微 zhiwei" Width="620" Height="380"
+        Title="知微 zhiwei"
+        Width="640"
+        Height="460"
         WindowStartupLocation="CenterScreen"
-        Background="#0F1115" Foreground="#F2F4F8"
-        FontFamily="Microsoft YaHei UI, Segoe UI">
+        Background="#0F1115"
+        Foreground="#F2F4F8"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        PreviewKeyDown="OnPreviewKeyDown">
     <Grid Margin="36">
-        <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="知微" FontSize="40" FontWeight="SemiBold" Foreground="#FFFFFF"/>
-            <TextBlock Text="有所问，即有所答。" FontSize="15" Margin="0,6,0,0" Foreground="#8B93A7"/>
-            <Border BorderBrush="#2A2F3A" BorderThickness="1" CornerRadius="10" Padding="18" Margin="0,28,0,0">
+        <StackPanel>
+            <TextBlock Text="知微" FontSize="40" FontWeight="SemiBold" Foreground="#FFFFFF" />
+            <TextBlock Text="有所问，即有所答。" FontSize="15" Foreground="#8B93A7" Margin="0,8,0,0" />
+
+            <Border Background="#1A1F27"
+                    BorderBrush="#2A2F3A"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="20"
+                    Margin="0,28,0,0">
                 <StackPanel>
-                    <TextBlock Text="工程骨架已就绪" FontSize="15" FontWeight="SemiBold" Foreground="#F2F4F8"/>
-                    <TextBlock Margin="0,8,0,0" FontSize="13" Foreground="#A7B0C0" TextWrapping="Wrap"
-                               Text="分层：Zhiwei.App（WPF 界面） / Zhiwei.Core（纯逻辑） / Zhiwei.Native（Windows 原生层） / Zhiwei.Core.Tests（单元测试）。下一步：取词 → 浮条 → 动作 → 翻译 / 问知乎。"/>
-                    <TextBlock x:Name="VersionText" Margin="0,12,0,0" FontSize="12" Foreground="#6C7688"/>
+                    <TextBlock Text="取词 + 浮条 · 手动测试" FontSize="16" FontWeight="SemiBold" Foreground="#E8EDF5" />
+                    <TextBlock FontSize="13"
+                               Foreground="#A7B0C0"
+                               Margin="0,8,0,0"
+                               TextWrapping="Wrap"
+                               Text="应用启动后常驻后台监听鼠标：拖选（超过 6px）或双击选词后，用剪贴板兜底取词，并在光标右下方显示浮条。按 Esc 或点击浮条外部隐藏；浮条不会抢走焦点。" />
+                    <Button x:Name="ManualTestButton"
+                            Content="在光标处显示工具条（F5）"
+                            Margin="0,16,0,0"
+                            Padding="14,9"
+                            HorizontalAlignment="Left"
+                            Background="#2F6FEB"
+                            Foreground="#FFFFFF"
+                            BorderThickness="0"
+                            FontSize="13"
+                            Cursor="Hand"
+                            AutomationProperties.AutomationId="ManualTestButton"
+                            AutomationProperties.Name="在光标处显示工具条"
+                            Click="OnManualTestClick" />
+                    <TextBlock x:Name="StatusText"
+                               Text="就绪：点击上方按钮可在光标处显示取词浮条。"
+                               FontSize="12"
+                               Foreground="#7C8798"
+                               Margin="0,12,0,0"
+                               TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
-            <TextBlock Margin="0,24,0,0" FontSize="12" Foreground="#5C6678"
-                       Text="关闭此窗口即可退出。设置页、浮条与面板将在后续版本出现。"/>
+
+            <Border Background="#20252E"
+                    BorderBrush="#2A2F3A"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="18"
+                    Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="工程骨架已就绪" FontSize="15" Foreground="#E8EDF5" />
+                    <TextBlock FontSize="13"
+                               Foreground="#A7B0C0"
+                               Margin="0,6,0,0"
+                               TextWrapping="Wrap"
+                               Text="Native 层：WH_MOUSE_LL 低层钩子、拖选/双击判定、剪贴板备份与恢复、Win32 窗口与 DPI 定位。App 层：不抢焦点的浮条与手动测试入口。" />
+                    <TextBlock x:Name="VersionText" FontSize="12" Foreground="#6C7688" Margin="0,12,0,0" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="关闭此窗口即退出知微。"
+                       FontSize="12"
+                       Foreground="#5C6678"
+                       Margin="0,24,0,0" />
         </StackPanel>
     </Grid>
 </Window>

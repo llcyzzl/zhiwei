@@ -1,13 +1,520 @@
-﻿using System.Configuration;
-using System.Data;
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Zhiwei.Core;
+using Zhiwei.Native;
+using Zhiwei.Native.Clipboard;
+using Zhiwei.Native.Hooks;
+using Zhiwei.Native.Input;
+using Zhiwei.Native.Windows;
 
 namespace Zhiwei.App;
 
 /// <summary>
-/// Interaction logic for App.xaml
+/// 应用编排（取词 + 浮条骨架第一片）：
+/// - 启动默认不显示主窗口，常驻低层鼠标钩子（WH_MOUSE_LL）；
+/// - 拖选（&gt; 6px）或双击选词 → 剪贴板兜底取词（备份 → Ctrl+Insert/Ctrl+C → 读取 → 恢复）
+///   → 浮条显示在光标右下方；
+/// - Esc / 点击浮条外部隐藏；浮条带 WS_EX_NOACTIVATE，不抢焦点；
+/// - --show-main 显示手动测试窗口；--smoke-test 自动冒烟自检（输出 [smoke] 行，退出码非 0 表示失败）。
 /// </summary>
 public partial class App : Application
 {
-}
+    private const string ShowMainArgument = "--show-main";
+    private const string SmokeTestArgument = "--smoke-test";
+    private const int MouseHideGraceMs = 250;
+    private static readonly TimeSpan SmokeTimeout = TimeSpan.FromSeconds(5);
 
+    private readonly ClipboardService _clipboard = new();
+    private MouseHookService? _mouseHook;
+    private EscapeHookService? _escapeHook;
+    private ToolbarWindow? _toolbar;
+    private MainWindow? _mainWindow;
+    private long _toolbarShownAt;
+    private int _captureInProgress;
+    private bool _smokeTest;
+    private bool _shuttingDown;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        var showMain = HasArgument(e.Args, ShowMainArgument);
+        _smokeTest = HasArgument(e.Args, SmokeTestArgument);
+        if (_smokeTest)
+        {
+            NativePlatform.TryAttachParentConsole();
+        }
+
+        _toolbar = new ToolbarWindow();
+        _toolbar.ActionRequested += OnToolbarActionRequested;
+        _toolbar.IsVisibleChanged += OnToolbarVisibilityChanged;
+        _toolbar.Prewarm();
+
+        CreateMouseHook();
+        CreateEscapeHook();
+
+        if (showMain)
+        {
+            ShowMainWindow();
+        }
+
+        if (_smokeTest)
+        {
+            _ = RunSmokeTestAsync();
+        }
+        else
+        {
+            Trace.WriteLine("[app] zhiwei started (hidden)。用 --show-main 打开手动测试窗口。");
+        }
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _shuttingDown = true;
+
+        try
+        {
+            if (_toolbar is not null)
+            {
+                _toolbar.ActionRequested -= OnToolbarActionRequested;
+                _toolbar.IsVisibleChanged -= OnToolbarVisibilityChanged;
+                _toolbar.Close();
+                _toolbar = null;
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[app] toolbar close failed: {ex}");
+        }
+
+        _mouseHook?.Dispose();
+        _mouseHook = null;
+        _escapeHook?.Dispose();
+        _escapeHook = null;
+        base.OnExit(e);
+    }
+
+    // ===================== 启动装配 =====================
+
+    private void CreateMouseHook()
+    {
+        _mouseHook = new MouseHookService();
+        _mouseHook.CaptureRequested += OnCaptureRequested;
+        _mouseHook.GlobalMouseDown += OnGlobalMouseDown;
+        if (_mouseHook.TryStart(out var error))
+        {
+            Trace.WriteLine("[hook] WH_MOUSE_LL installed");
+        }
+        else
+        {
+            Trace.TraceError($"[hook] WH_MOUSE_LL start failed: {error}");
+        }
+    }
+
+    private void CreateEscapeHook()
+    {
+        _escapeHook = new EscapeHookService();
+        _escapeHook.EscapePressed += OnEscapePressed;
+        if (_escapeHook.TryStart(out var error))
+        {
+            Trace.WriteLine("[hook] WH_KEYBOARD_LL installed（浮条可见时才拦截 Esc）");
+        }
+        else
+        {
+            Trace.TraceError($"[hook] WH_KEYBOARD_LL start failed: {error}");
+        }
+    }
+
+    private void ShowMainWindow()
+    {
+        if (_mainWindow is not null)
+        {
+            _mainWindow.Show();
+            _mainWindow.Activate();
+            return;
+        }
+
+        _mainWindow = new MainWindow();
+        _mainWindow.ManualTestRequested += OnManualTestRequested;
+        _mainWindow.Closed += (_, _) =>
+        {
+            _mainWindow = null;
+            if (!_shuttingDown)
+            {
+                // 无托盘/单实例骨架：关闭主窗口即退出，避免留下不可见进程。
+                Shutdown();
+            }
+        };
+        _mainWindow.Show();
+        _mainWindow.Activate();
+    }
+
+    // ===================== 取词流水线 =====================
+
+    private void OnCaptureRequested(object? sender, CaptureRequestedEventArgs e)
+    {
+        if (Interlocked.Exchange(ref _captureInProgress, 1) == 1)
+        {
+            Trace.WriteLine("[capture] skipped: previous capture still running");
+            return;
+        }
+
+        Trace.WriteLine(
+            $"[capture] gesture={e.Trigger} anchor=({e.Anchor.X},{e.Anchor.Y}) foregroundPid={e.ForegroundProcessId}");
+
+        _ = Task.Run(() =>
+        {
+            ClipboardCaptureResult result;
+            try
+            {
+                result = _clipboard.CaptureSelectionText();
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError($"[capture] unexpected failure: {ex}");
+                result = ClipboardCaptureResult.Fail(ClipboardCaptureStatus.ReadFailed, 0, 0);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _captureInProgress, 0);
+            }
+
+            if (!Dispatcher.HasShutdownStarted)
+            {
+                Dispatcher.BeginInvoke(new Action(() => OnCaptureCompleted(result)));
+            }
+        });
+    }
+
+    private void OnCaptureCompleted(ClipboardCaptureResult result)
+    {
+        if (_shuttingDown)
+        {
+            return;
+        }
+
+        if (result.IsSuccess)
+        {
+            ShowToolbar(result.Text);
+            if (!result.Restored)
+            {
+                Trace.TraceWarning(
+                    $"[capture] {ErrorCodes.ClipboardRestoreFailed}: 采集期间剪贴板被其他程序改写，已跳过恢复以免覆盖新内容");
+            }
+
+            _mainWindow?.SetStatus($"已取词 {result.Text.Length} 字，浮条已显示；按 Esc 或点击浮条外部隐藏。");
+            return;
+        }
+
+        var code = MapCaptureStatus(result.Status);
+        Trace.TraceWarning(
+            $"[capture] failed code={code} status={result.Status} win32={result.Win32Error}");
+        _mainWindow?.SetStatus($"取词失败：{code}（Win32={result.Win32Error}）", isError: true);
+    }
+
+    private static string MapCaptureStatus(ClipboardCaptureStatus status) => status switch
+    {
+        ClipboardCaptureStatus.ClipboardBusy => ErrorCodes.ClipboardBusy,
+        ClipboardCaptureStatus.SelectionEmpty => ErrorCodes.SelectionEmpty,
+        ClipboardCaptureStatus.CopyNotReceived => ErrorCodes.CaptureFailed,
+        ClipboardCaptureStatus.ReadFailed => ErrorCodes.CaptureFailed,
+        _ => ErrorCodes.CaptureFailed,
+    };
+
+    // ===================== 浮条显示 / 隐藏 =====================
+
+    private void ShowToolbar(string text)
+    {
+        if (_toolbar is null)
+        {
+            return;
+        }
+
+        _toolbar.ShowAtCursor(text);
+        _toolbarShownAt = Environment.TickCount64;
+    }
+
+    private void OnToolbarVisibilityChanged(object? sender, DependencyPropertyChangedEventArgs e)
+    {
+        var visible = e.NewValue is true;
+        if (_escapeHook is not null)
+        {
+            // 只有浮条可见时才拦截 Esc，其余时间 Esc 保持系统默认行为。
+            _escapeHook.Enabled = visible;
+        }
+
+        Trace.WriteLine($"[toolbar] {(visible ? "shown" : "hidden")}");
+    }
+
+    private void OnGlobalMouseDown(object? sender, GlobalMouseDownEventArgs e)
+    {
+        // 钩子回调在后台线程触发：先做廉价过滤，再切回 UI 线程判断窗口状态。
+        if (_toolbar is null || !_toolbar.IsVisible)
+        {
+            return;
+        }
+
+        if (Environment.TickCount64 - _toolbarShownAt < MouseHideGraceMs)
+        {
+            // 触发浮条弹出的那次 mouse-up 附近不隐藏，避免“刚出现就被收掉”。
+            return;
+        }
+
+        if (e.IsOwnProcess && _toolbar.ContainsScreenPoint(e.Point))
+        {
+            // 点击浮条自身：交给动作按钮处理。
+            return;
+        }
+
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_toolbar is null || !_toolbar.IsVisible)
+            {
+                return;
+            }
+
+            _toolbar.HideToolbar();
+            Trace.WriteLine($"[toolbar] hidden by outside click at ({e.Point.X},{e.Point.Y})");
+        }));
+    }
+
+    private void OnEscapePressed(object? sender, EventArgs e)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (_toolbar is null || !_toolbar.IsVisible)
+            {
+                return;
+            }
+
+            _toolbar.HideToolbar();
+            Trace.WriteLine("[toolbar] hidden by Esc");
+        }));
+    }
+
+    // ===================== 手动测试入口 =====================
+
+    private void OnManualTestRequested(object? sender, EventArgs e) => ShowTestToolbar();
+
+    /// <summary>手动测试：在光标右下方显示取词浮条（与真实取词走同一条显示路径）。</summary>
+    private void ShowTestToolbar(string? text = null)
+    {
+        var content = string.IsNullOrWhiteSpace(text)
+            ? "手动测试：拖选或双击任意应用里的文字，浮条会出现在光标右下方；Esc / 点击外部隐藏。"
+            : text.Trim();
+        ShowToolbar(content);
+        _mainWindow?.SetStatus($"浮条已显示在光标处（{content.Length} 字）；按 Esc 或点击浮条外部隐藏。");
+        Trace.WriteLine($"[manual] ShowAtCursor textLen={content.Length}");
+    }
+
+    private void OnToolbarActionRequested(object? sender, ToolbarActionRequestedEventArgs e)
+    {
+        // 骨架阶段：动作点击只发事件并打日志，不执行跳转/网络请求（动作实现在后续版本接入）。
+        Trace.WriteLine($"[toolbar] action={e.Action} kind={e.Kind} textLen={e.Text.Length}");
+        Debug.WriteLine($"[toolbar] action={e.Action} kind={e.Kind} textLen={e.Text.Length}");
+        _mainWindow?.SetStatus($"已点击动作：{e.Action}（骨架阶段仅输出 Debug/Trace，不执行动作）");
+    }
+
+    // ===================== 冒烟测试（--smoke-test） =====================
+
+    private async Task RunSmokeTestAsync()
+    {
+        var exitCode = 0;
+        string? failure = null;
+
+        try
+        {
+            var check = await RunSmokeChecksAsync();
+            if (check is not null)
+            {
+                exitCode = check.Code;
+                failure = check.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            exitCode = 29;
+            failure = ex.ToString();
+        }
+
+        if (failure is null)
+        {
+            LogSmoke("RESULT: PASS");
+        }
+        else
+        {
+            LogSmoke($"RESULT: FAIL [{exitCode}] {failure}");
+        }
+
+        Trace.Flush();
+        Shutdown(exitCode);
+    }
+
+    private async Task<SmokeFailure?> RunSmokeChecksAsync()
+    {
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+
+        if (_toolbar is null)
+        {
+            return new SmokeFailure(29, "ToolbarWindow 未初始化");
+        }
+
+        if (_mouseHook is not { IsRunning: true })
+        {
+            return new SmokeFailure(28, "WH_MOUSE_LL 未安装");
+        }
+
+        if (_escapeHook is not { IsRunning: true })
+        {
+            return new SmokeFailure(28, "WH_KEYBOARD_LL 未安装");
+        }
+
+        LogSmoke($"hooks mouse={_mouseHook.IsRunning} escape={_escapeHook.IsRunning}");
+
+        const string sample = "冒烟测试：这是浮条取词文本。";
+        LogSmoke("step: show toolbar at cursor");
+        ShowTestToolbar(sample);
+        if (!await WaitUntilAsync(() => _toolbar.IsVisible, SmokeTimeout))
+        {
+            return new SmokeFailure(21, "浮条没有显示（IsVisible=false）");
+        }
+
+        await Task.Delay(120);
+
+        var hwnd = new WindowInteropHelper(_toolbar).Handle;
+        var win32Visible = DisplayInfo.IsWindowVisible(hwnd);
+        var styleOk = WindowInterop.HasNoActivateStyle(hwnd);
+        var dpi = DisplayInfo.GetDpiForWindow(hwnd);
+        DisplayInfo.TryGetWindowRect(hwnd, out var rect);
+        var workArea = DisplayInfo.GetWorkArea(new PixelPoint(rect.X, rect.Y));
+        var expectedWidth = ScaleDip(ToolbarWindow.ToolbarWidthDip, dpi);
+        var expectedHeight = ScaleDip(ToolbarWindow.ToolbarHeightDip, dpi);
+        var foreground = DisplayInfo.GetForegroundWindow();
+        var inWorkArea = rect.X >= workArea.X &&
+                         rect.Y >= workArea.Y &&
+                         rect.Right <= workArea.Right &&
+                         rect.Bottom <= workArea.Bottom;
+
+        LogSmoke(
+            $"hwnd=0x{hwnd:X} win32Visible={win32Visible} exStyleOk={styleOk} dpi={dpi} " +
+            $"rect=({rect.X},{rect.Y},{rect.Width},{rect.Height}) expected=({expectedWidth}x{expectedHeight}) " +
+            $"workArea=({workArea.X},{workArea.Y},{workArea.Width},{workArea.Height}) foreground=0x{foreground:X}");
+
+        if (hwnd == 0 || !win32Visible)
+        {
+            return new SmokeFailure(21, "Win32 IsWindowVisible 为 false");
+        }
+
+        if (!styleOk)
+        {
+            return new SmokeFailure(22, "浮条缺少 WS_EX_NOACTIVATE / WS_EX_TOOLWINDOW");
+        }
+
+        if (rect.Width != expectedWidth || rect.Height != expectedHeight)
+        {
+            return new SmokeFailure(23, "浮条尺寸与目标显示器 DPI 不匹配");
+        }
+
+        if (!inWorkArea)
+        {
+            return new SmokeFailure(23, "浮条超出显示器工作区");
+        }
+
+        if (foreground == hwnd)
+        {
+            return new SmokeFailure(24, "浮条抢到了前台焦点");
+        }
+
+        if (_toolbar.CapturedText != sample)
+        {
+            return new SmokeFailure(27, "浮条未记录取词文本");
+        }
+
+        LogSmoke("step: mouse hook callback budget (max 1000us)");
+        _mouseHook.EnableDiagnostics = true;
+        var input = new InputSimulator();
+        if (!input.TrySendMouseMoveRelative(1, 1) || !input.TrySendMouseMoveRelative(-1, -1))
+        {
+            return new SmokeFailure(26, $"SendInput(鼠标移动) 失败 win32={input.LastError}");
+        }
+
+        await Task.Delay(120);
+        LogSmoke($"mouse hook callbacks={_mouseHook.CallbackCount} maxCallbackUs={_mouseHook.MaxCallbackMicroseconds}");
+        if (_mouseHook.CallbackCount == 0)
+        {
+            return new SmokeFailure(28, "鼠标钩子没有收到注入的移动事件");
+        }
+
+        if (_mouseHook.MaxCallbackMicroseconds > 1000)
+        {
+            return new SmokeFailure(28, $"鼠标钩子回调超过 1ms：{_mouseHook.MaxCallbackMicroseconds}µs");
+        }
+
+        LogSmoke("step: Esc hides toolbar");
+        if (!input.TrySendEscape())
+        {
+            return new SmokeFailure(26, $"SendInput(Esc) 失败 win32={input.LastError}");
+        }
+
+        if (!await WaitUntilAsync(() => !_toolbar.IsVisible, SmokeTimeout))
+        {
+            return new SmokeFailure(25, "Esc 没有隐藏浮条");
+        }
+
+        LogSmoke("PASS: 显示 → NOACTIVATE/TOOLWINDOW 样式 → DPI/工作区夹紧 → 不抢焦点 → 取词文本 → 回调 ≤1ms → Esc 隐藏");
+        return null;
+    }
+
+    // ===================== 工具方法 =====================
+
+    private static bool HasArgument(string[] args, string expected) =>
+        args.Any(arg => string.Equals(arg, expected, StringComparison.OrdinalIgnoreCase));
+
+    private static int ScaleDip(int dip, int dpi) =>
+        (int)Math.Round(dip * (dpi / 96.0), MidpointRounding.AwayFromZero);
+
+    private static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (Environment.TickCount64 < deadline)
+        {
+            if (condition())
+            {
+                return true;
+            }
+
+            await Task.Delay(20);
+        }
+
+        return condition();
+    }
+
+    private static void LogSmoke(string message)
+    {
+        var line = $"[smoke] {message}";
+        Trace.WriteLine(line);
+        WriteConsole(line);
+    }
+
+    private static void WriteConsole(string line)
+    {
+        try
+        {
+            Console.Out.WriteLine(line);
+            Console.Out.Flush();
+        }
+        catch (IOException)
+        {
+            // 没有附到控制台（例如直接双击 exe）时忽略。
+        }
+        catch (ObjectDisposedException)
+        {
+            // 控制台已关闭时忽略。
+        }
+    }
+
+    private sealed record SmokeFailure(int Code, string Message);
+}

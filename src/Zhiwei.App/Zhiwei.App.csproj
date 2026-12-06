@@ -27,6 +27,8 @@
     <SelfContained>false</SelfContained>
     <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
+    <!-- PerMonitorV2（docs/02 §5）：浮条按目标显示器 DPI 定位，多屏不模糊。 -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
 </Project>
