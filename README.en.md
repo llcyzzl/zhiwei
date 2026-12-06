@@ -34,7 +34,7 @@ A lightweight selection assistant for Windows 11: select text in any app, and a 
 
 ## Preview
 
-No product screenshots yet. See the interaction design in [`docs/01-产品与交互设计.md`](docs/01-产品与交互设计.md) (Chinese).
+No product screenshots yet; UI screenshots will be added once the first testable build is out.
 
 ## Requirements
 
@@ -107,7 +107,6 @@ zhiwei/
 │   └── Zhiwei.Native/     # The only place allowed to P/Invoke / use COM
 ├── tests/
 │   └── Zhiwei.Core.Tests/ # Unit tests (recognizers, SSE, budget, storage)
-├── docs/                  # Design docs (Chinese): product / tech / event / decisions
 ├── scripts/               # check / package / dev-run
 ├── .github/workflows/     # GitHub Actions CI
 ├── AGENTS.md              # Development conventions for humans and AI
@@ -124,7 +123,6 @@ dotnet test zhiwei.slnx -c Release
 - Layering rules: `Zhiwei.Core` must not reference WPF or `Native`; all P/Invoke and COM stay in `Zhiwei.Native`; networking and storage live in Core.
 - Explain each commit before pushing; every commit should build on its own.
 - CI (GitHub Actions) runs restore → build(warnaserror) → test on every push.
-- Design docs (Chinese): product [`docs/01`](docs/01-产品与交互设计.md), tech [`docs/02`](docs/02-技术架构与工程规范.md), event [`docs/03`](docs/03-赛事执行与路线图.md), decisions [`docs/00`](docs/00-决策记录与访谈提纲.md).
 
 ## Roadmap
 

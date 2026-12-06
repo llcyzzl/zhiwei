@@ -19,7 +19,7 @@ dotnet test  zhiwei.slnx -c Release                # 单元测试
 1. `Zhiwei.Core` 不得引用 WPF、`Zhiwei.Native` 或任何 UI 类型；Core 必须可在无桌面环境下单测。
 2. 所有 P/Invoke、COM、剪贴板、UIA/IAccessible、全局钩子代码只能出现在 `Zhiwei.Native`；Core 通过接口使用。
 3. 网络与持久化只在 `Zhiwei.Core`；UI 层不直接发 HTTP、不直接写文件。
-4. 新增第三方依赖需要先写 `docs/00` 决策记录（ADR），能不加就不加。
+4. 新增第三方依赖需要先记录决策（ADR），能不加就不加。
 5. 对外文案进 `Strings.resx`（后续引入）；错误码统一用 `ErrorCodes`，禁止散落字符串。
 6. 敏感信息（Access Secret、Token、App Key）不得出现在源码、日志、fixture、截图、提交物；统一走 `ISecretStore`。
 
@@ -32,10 +32,8 @@ dotnet test  zhiwei.slnx -c Release                # 单元测试
 
 ## 文档
 
-- 产品与交互：`docs/01-产品与交互设计.md`
-- 技术架构：`docs/02-技术架构与工程规范.md`
-- 赛事与提交：`docs/03-赛事执行与路线图.md`
-- 决策与访谈：`docs/00-决策记录与访谈提纲.md`
+- 设计文档（产品/技术/赛事/决策记录）由维护者本地保存，不随仓库发布。
+- 对外说明以 `README.md` / `README.en.md` 为准。
 
 ## 用户可见行为
 

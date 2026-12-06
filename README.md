@@ -34,7 +34,7 @@ Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠
 
 ## 界面预览
 
-暂无成品截图。交互示意与设计说明见 [`docs/01-产品与交互设计.md`](docs/01-产品与交互设计.md)。
+暂无成品截图；首个可测版本发布后会补充界面截图。
 
 ## 环境要求
 
@@ -107,7 +107,6 @@ zhiwei/
 │   └── Zhiwei.Native/     # 唯一允许 P/Invoke / COM 的 Windows 原生层
 ├── tests/
 │   └── Zhiwei.Core.Tests/ # 单元测试（识别器、SSE、预算、存储）
-├── docs/                  # 设计文档：产品/技术/赛事/决策记录
 ├── scripts/               # check / package / dev-run
 ├── .github/workflows/     # GitHub Actions CI
 ├── AGENTS.md              # 面向 AI 协作与人的开发约定
@@ -124,7 +123,6 @@ dotnet test zhiwei.slnx -c Release
 - 分层红线：`Zhiwei.Core` 不引用 WPF / `Native`；所有 P/Invoke 与 COM 只在 `Zhiwei.Native`；网络与存储只在 Core。
 - 提交前先说明提交内容；每个提交应能独立构建。
 - CI（GitHub Actions）在每次 push 时执行 restore → build(warnaserror) → test。
-- 设计文档：产品 [`docs/01`](docs/01-产品与交互设计.md)、技术 [`docs/02`](docs/02-技术架构与工程规范.md)、赛事 [`docs/03`](docs/03-赛事执行与路线图.md)、决策记录 [`docs/00`](docs/00-决策记录与访谈提纲.md)。
 
 ## 路线图
 
