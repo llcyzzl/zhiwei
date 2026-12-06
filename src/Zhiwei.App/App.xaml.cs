@@ -5,10 +5,12 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Zhiwei.Core;
 using Zhiwei.Core.Actions;
+using Zhiwei.Core.Contracts;
 using Zhiwei.Native;
 using Zhiwei.Native.Clipboard;
 using Zhiwei.Native.Hooks;
 using Zhiwei.Native.Input;
+using Zhiwei.Native.Selection;
 using Zhiwei.Native.Windows;
 
 namespace Zhiwei.App;
@@ -29,6 +31,7 @@ public partial class App : Application
     private static readonly TimeSpan SmokeTimeout = TimeSpan.FromSeconds(5);
 
     private readonly ClipboardService _clipboard = new();
+    private readonly UiaSelectionCapture _uiaSelection = new();
     private readonly SelectionActionPlanner _actionPlanner = new();
     private readonly IShellLauncher _shellLauncher = new ShellLauncher();
     private MouseHookService? _mouseHook;
@@ -44,6 +47,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        AttachTraceFileIfRequested();
 
         var showMain = HasArgument(e.Args, ShowMainArgument);
         _smokeTest = HasArgument(e.Args, SmokeTestArgument);
@@ -171,21 +176,47 @@ public partial class App : Application
 
         _ = Task.Run(() =>
         {
-            ClipboardCaptureResult result;
+            CaptureOutcome outcome;
             var plan = ActionPlan.Empty;
             try
             {
-                result = _clipboard.CaptureSelectionText();
-                if (result.IsSuccess)
+                // 主路径：UIA TextPattern（只读、不碰剪贴板、250ms 软预算）。
+                var uia = _uiaSelection.TryCapture();
+                if (uia.IsSuccess)
                 {
-                    // 识别 + 路径存在性校验都在后台线程完成，UI 线程只应用结果（避免卡住浮条）。
-                    plan = _actionPlanner.Plan(result.Text);
+                    plan = _actionPlanner.Plan(uia.Text);
+                    outcome = new CaptureOutcome(true, uia.Text, SelectionSource.UiaTextPattern, null, true);
+                    Trace.WriteLine(
+                        $"[capture] source=uia chars={uia.Text.Length} diag={uia.Diagnostic}");
+                }
+                else if (uia.Failure == UiaSelectionFailureReason.PasswordField)
+                {
+                    // 密码框：绝不回退剪贴板（避免读取/扰动密码内容）。
+                    outcome = new CaptureOutcome(false, string.Empty, SelectionSource.UiaTextPattern, ErrorCodes.SelectionEmpty, true);
+                    Trace.TraceWarning("[capture] source=uia password field → 放弃取词");
+                }
+                else
+                {
+                    Trace.WriteLine(
+                        $"[capture] source=uia unavailable failure={uia.Failure} diag={uia.Diagnostic}; fallback to clipboard");
+                    var result = _clipboard.CaptureSelectionText();
+                    if (result.IsSuccess)
+                    {
+                        // 识别 + 路径存在性校验都在后台线程完成，UI 线程只应用结果（避免卡住浮条）。
+                        plan = _actionPlanner.Plan(result.Text);
+                        outcome = new CaptureOutcome(true, result.Text, SelectionSource.ClipboardSimulation, null, result.Restored);
+                    }
+                    else
+                    {
+                        outcome = new CaptureOutcome(
+                            false, string.Empty, SelectionSource.ClipboardSimulation, MapCaptureStatus(result.Status), result.Restored);
+                    }
                 }
             }
             catch (Exception ex)
             {
                 Trace.TraceError($"[capture] unexpected failure: {ex}");
-                result = ClipboardCaptureResult.Fail(ClipboardCaptureStatus.ReadFailed, 0, 0);
+                outcome = new CaptureOutcome(false, string.Empty, SelectionSource.ClipboardSimulation, ErrorCodes.CaptureFailed, true);
             }
             finally
             {
@@ -194,37 +225,37 @@ public partial class App : Application
 
             if (!Dispatcher.HasShutdownStarted)
             {
-                Dispatcher.BeginInvoke(new Action(() => OnCaptureCompleted(result, plan)));
+                Dispatcher.BeginInvoke(new Action(() => OnCaptureCompleted(outcome, plan)));
             }
         });
     }
 
-    private void OnCaptureCompleted(ClipboardCaptureResult result, ActionPlan plan)
+    private void OnCaptureCompleted(CaptureOutcome outcome, ActionPlan plan)
     {
         if (_shuttingDown)
         {
             return;
         }
 
-        if (result.IsSuccess)
+        if (outcome.Success)
         {
-            ShowToolbar(result.Text, plan);
-            if (!result.Restored)
+            ShowToolbar(outcome.Text, plan);
+            if (outcome.Source == SelectionSource.ClipboardSimulation && !outcome.Restored)
             {
                 Trace.TraceWarning(
                     $"[capture] {ErrorCodes.ClipboardRestoreFailed}: 采集期间剪贴板被其他程序改写，已跳过恢复以免覆盖新内容");
             }
 
+            var sourceName = outcome.Source == SelectionSource.UiaTextPattern ? "UIA 直读" : "剪贴板兜底";
             _mainWindow?.SetStatus(
-                $"已取词 {result.Text.Length} 字，浮条已显示（链接/路径动作位：{(plan.HasShellAction ? "显示" : "不显示")}）；" +
+                $"已取词 {outcome.Text.Length} 字（{sourceName}），浮条已显示（链接/路径动作位：{(plan.HasShellAction ? "显示" : "不显示")}）；" +
                 "按 Esc 或点击浮条外部隐藏。");
             return;
         }
 
-        var code = MapCaptureStatus(result.Status);
-        Trace.TraceWarning(
-            $"[capture] failed code={code} status={result.Status} win32={result.Win32Error}");
-        _mainWindow?.SetStatus($"取词失败：{code}（Win32={result.Win32Error}）", isError: true);
+        var code = outcome.ErrorCode ?? ErrorCodes.CaptureFailed;
+        Trace.TraceWarning($"[capture] failed code={code} source={outcome.Source}");
+        _mainWindow?.SetStatus($"取词失败：{code}", isError: true);
     }
 
     private static string MapCaptureStatus(ClipboardCaptureStatus status) => status switch
@@ -584,6 +615,30 @@ public partial class App : Application
     private static bool HasArgument(string[] args, string expected) =>
         args.Any(arg => string.Equals(arg, expected, StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// 排查用：设置环境变量 ZHIWEI_TRACE_FILE 后把 Trace 输出追加到文件（默认只进调试器输出）。
+    /// 不记录取词正文/密钥；仅用于本地诊断，发布包不需要。
+    /// </summary>
+    private static void AttachTraceFileIfRequested()
+    {
+        var path = Environment.GetEnvironmentVariable("ZHIWEI_TRACE_FILE");
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        try
+        {
+            Trace.Listeners.Add(new TextWriterTraceListener(path));
+            Trace.AutoFlush = true;
+            Trace.WriteLine($"[trace] file listener attached: {path}");
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[trace] attach file listener failed: {ex}");
+        }
+    }
+
     private static int ScaleDip(int dip, int dpi) =>
         (int)Math.Round(dip * (dpi / 96.0), MidpointRounding.AwayFromZero);
 
@@ -626,6 +681,13 @@ public partial class App : Application
             // 控制台已关闭时忽略。
         }
     }
+
+    private sealed record CaptureOutcome(
+        bool Success,
+        string Text,
+        SelectionSource Source,
+        string? ErrorCode,
+        bool Restored);
 
     private sealed record SmokeFailure(int Code, string Message);
 }

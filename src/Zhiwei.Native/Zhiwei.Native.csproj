@@ -1,10 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <!-- UIA 客户端托管 API（System.Windows.Automation）位于 WindowsDesktop.App 的 WPF profile，
+         因此本层 TFM 需要带 -windows；这里只用 UIA 客户端 API，不引用任何 WPF 控件。 -->
+    <TargetFramework>net10.0-windows</TargetFramework>
     <RootNamespace>Zhiwei.Native</RootNamespace>
     <AssemblyName>Zhiwei.Native</AssemblyName>
     <Description>知微 Windows 原生层：UIA/IAccessible/剪贴板/全局钩子/窗口样式的 P/Invoke 与 COM 封装。</Description>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 仅为了拿到 UIAutomationClient/UIAutomationTypes（WPF profile 自带，不新增 NuGet 依赖）。 -->
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
 
 </Project>
