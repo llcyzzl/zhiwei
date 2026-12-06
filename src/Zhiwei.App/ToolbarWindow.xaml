@@ -58,7 +58,7 @@
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition x:Name="LinkOrPathColumn" Width="*" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="*" />
@@ -76,8 +76,9 @@
                 <TextBlock Text="看山" FontSize="11" Foreground="#8CC8FF" />
             </Button>
 
-            <!-- 2. 链接 / 路径 -->
-            <Button Grid.Column="1"
+            <!-- 2. 链接 / 路径：仅在识别到（且可安全执行）时出现，顺序保持在第一位（docs/01 D-019） -->
+            <Button x:Name="LinkOrPathButton"
+                    Grid.Column="1"
                     Tag="LinkOrPath"
                     Style="{StaticResource ToolbarSlotStyle}"
                     ToolTip="打开链接 / 路径"
@@ -125,6 +126,24 @@
                     Click="OnActionClick">
                 <TextBlock Text="⋯" FontSize="16" />
             </Button>
+
+            <!-- 轻量状态层：动作失败/功能开发中时覆盖动作位，不弹 MessageBox、不抢焦点 -->
+            <Border x:Name="StatusPanel"
+                    Grid.Column="0"
+                    Grid.ColumnSpan="6"
+                    Panel.ZIndex="10"
+                    Background="#232A35"
+                    CornerRadius="9"
+                    Visibility="Collapsed">
+                <TextBlock x:Name="StatusText"
+                           Margin="10,0"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center"
+                           FontSize="12"
+                           TextAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Foreground="#D8E2F0" />
+            </Border>
         </Grid>
     </Border>
 </Window>

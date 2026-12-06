@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Zhiwei.Core;
+using Zhiwei.Core.Actions;
 using Zhiwei.Native;
 using Zhiwei.Native.Clipboard;
 using Zhiwei.Native.Hooks;
@@ -28,10 +29,13 @@ public partial class App : Application
     private static readonly TimeSpan SmokeTimeout = TimeSpan.FromSeconds(5);
 
     private readonly ClipboardService _clipboard = new();
+    private readonly SelectionActionPlanner _actionPlanner = new();
+    private readonly IShellLauncher _shellLauncher = new ShellLauncher();
     private MouseHookService? _mouseHook;
     private EscapeHookService? _escapeHook;
     private ToolbarWindow? _toolbar;
     private MainWindow? _mainWindow;
+    private ActionPlan _currentPlan = ActionPlan.Empty;
     private long _toolbarShownAt;
     private int _captureInProgress;
     private bool _smokeTest;
@@ -168,9 +172,15 @@ public partial class App : Application
         _ = Task.Run(() =>
         {
             ClipboardCaptureResult result;
+            var plan = ActionPlan.Empty;
             try
             {
                 result = _clipboard.CaptureSelectionText();
+                if (result.IsSuccess)
+                {
+                    // 识别 + 路径存在性校验都在后台线程完成，UI 线程只应用结果（避免卡住浮条）。
+                    plan = _actionPlanner.Plan(result.Text);
+                }
             }
             catch (Exception ex)
             {
@@ -184,12 +194,12 @@ public partial class App : Application
 
             if (!Dispatcher.HasShutdownStarted)
             {
-                Dispatcher.BeginInvoke(new Action(() => OnCaptureCompleted(result)));
+                Dispatcher.BeginInvoke(new Action(() => OnCaptureCompleted(result, plan)));
             }
         });
     }
 
-    private void OnCaptureCompleted(ClipboardCaptureResult result)
+    private void OnCaptureCompleted(ClipboardCaptureResult result, ActionPlan plan)
     {
         if (_shuttingDown)
         {
@@ -198,14 +208,16 @@ public partial class App : Application
 
         if (result.IsSuccess)
         {
-            ShowToolbar(result.Text);
+            ShowToolbar(result.Text, plan);
             if (!result.Restored)
             {
                 Trace.TraceWarning(
                     $"[capture] {ErrorCodes.ClipboardRestoreFailed}: 采集期间剪贴板被其他程序改写，已跳过恢复以免覆盖新内容");
             }
 
-            _mainWindow?.SetStatus($"已取词 {result.Text.Length} 字，浮条已显示；按 Esc 或点击浮条外部隐藏。");
+            _mainWindow?.SetStatus(
+                $"已取词 {result.Text.Length} 字，浮条已显示（链接/路径动作位：{(plan.HasShellAction ? "显示" : "不显示")}）；" +
+                "按 Esc 或点击浮条外部隐藏。");
             return;
         }
 
@@ -226,14 +238,15 @@ public partial class App : Application
 
     // ===================== 浮条显示 / 隐藏 =====================
 
-    private void ShowToolbar(string text)
+    private void ShowToolbar(string text, ActionPlan? plan = null)
     {
         if (_toolbar is null)
         {
             return;
         }
 
-        _toolbar.ShowAtCursor(text);
+        _currentPlan = plan ?? ActionPlan.Empty;
+        _toolbar.ShowAtCursor(text, _currentPlan);
         _toolbarShownAt = Environment.TickCount64;
     }
 
@@ -305,18 +318,88 @@ public partial class App : Application
         var content = string.IsNullOrWhiteSpace(text)
             ? "手动测试：拖选或双击任意应用里的文字，浮条会出现在光标右下方；Esc / 点击外部隐藏。"
             : text.Trim();
-        ShowToolbar(content);
+        ShowToolbar(content, _actionPlanner.Plan(content));
         _mainWindow?.SetStatus($"浮条已显示在光标处（{content.Length} 字）；按 Esc 或点击浮条外部隐藏。");
         Trace.WriteLine($"[manual] ShowAtCursor textLen={content.Length}");
     }
 
     private void OnToolbarActionRequested(object? sender, ToolbarActionRequestedEventArgs e)
     {
-        // 骨架阶段：动作点击只发事件并打日志，不执行跳转/网络请求（动作实现在后续版本接入）。
         Trace.WriteLine($"[toolbar] action={e.Action} kind={e.Kind} textLen={e.Text.Length}");
         Debug.WriteLine($"[toolbar] action={e.Action} kind={e.Kind} textLen={e.Text.Length}");
-        _mainWindow?.SetStatus($"已点击动作：{e.Action}（骨架阶段仅输出 Debug/Trace，不执行动作）");
+
+        if (e.Action == ToolbarAction.LinkOrPath)
+        {
+            ExecuteCurrentShellAction();
+            return;
+        }
+
+        // 搜索/翻译/知乎/更多面板尚未实现：保留事件，在浮条内给「功能开发中」状态；
+        // 不崩溃、不发起网络请求、不执行任何动作（docs/01 D-019 的动作顺序保持不变）。
+        var name = GetActionDisplayName(e.Action);
+        Trace.WriteLine($"[toolbar] action not implemented yet: {e.Action}");
+        _toolbar?.ShowStatus($"「{name}」功能开发中");
+        _mainWindow?.SetStatus($"「{name}」功能开发中（面板尚未接入，动作未执行）");
     }
+
+    /// <summary>执行当前识别到的链接/路径动作（真实 Shell 调用在 <see cref="ShellLauncher"/>）。</summary>
+    private void ExecuteCurrentShellAction()
+    {
+        if (_toolbar is null)
+        {
+            return;
+        }
+
+        if (_currentPlan.ShellAction is not { } action)
+        {
+            _toolbar.ShowStatus("没有可执行的链接或路径", isError: true);
+            Trace.TraceWarning(
+                $"[action] LinkOrPath clicked without executable target (textLen={_currentPlan.Recognition.Text.Length})");
+            return;
+        }
+
+        var result = _shellLauncher.Launch(action);
+        if (result.Success)
+        {
+            // 动作已交给系统 → 立即隐藏浮条（docs/01 §8.4）。
+            _toolbar.HideToolbar();
+            Trace.WriteLine($"[action] executed kind={action.Kind}");
+            _mainWindow?.SetStatus($"已{DescribeShellAction(action.Kind)}；浮条已隐藏。");
+            return;
+        }
+
+        Trace.TraceWarning(
+            $"[action] failed kind={action.Kind} code={result.ErrorCode ?? "<null>"} detail={result.Detail ?? "<null>"}");
+        _toolbar.ShowStatus(DescribeLaunchError(result.ErrorCode), isError: true);
+        _mainWindow?.SetStatus($"动作执行失败：{result.ErrorCode ?? ErrorCodes.ShellLaunchFailed}", isError: true);
+    }
+
+    private static string DescribeLaunchError(string? errorCode) => errorCode switch
+    {
+        ErrorCodes.PathNotFound => "路径不存在，未执行",
+        ErrorCodes.LinkInvalid => "链接协议不受支持，已取消",
+        ErrorCodes.InvalidArgument => "没有可执行的目标，已取消",
+        _ => "打开失败，已取消",
+    };
+
+    private static string DescribeShellAction(ShellActionKind kind) => kind switch
+    {
+        ShellActionKind.OpenUrl => "在默认浏览器中打开链接",
+        ShellActionKind.OpenPath => "打开路径",
+        ShellActionKind.RevealPath => "在资源管理器中定位文件（未运行）",
+        _ => "执行动作",
+    };
+
+    private static string GetActionDisplayName(ToolbarAction action) => action switch
+    {
+        ToolbarAction.KanShan => "看山",
+        ToolbarAction.LinkOrPath => "链接/路径",
+        ToolbarAction.Search => "搜索",
+        ToolbarAction.Translate => "翻译",
+        ToolbarAction.AskZhihu => "知乎",
+        ToolbarAction.More => "更多",
+        _ => action.ToString(),
+    };
 
     // ===================== 冒烟测试（--smoke-test） =====================
 
@@ -433,6 +516,34 @@ public partial class App : Application
             return new SmokeFailure(27, "浮条未记录取词文本");
         }
 
+        LogSmoke("step: action routing (link/path slot visibility)");
+        ShowTestToolbar("https://example.com/smoke");
+        await Task.Delay(120);
+        if (!_toolbar.IsLinkOrPathAvailable)
+        {
+            return new SmokeFailure(30, "识别到链接但链接/路径动作位未显示");
+        }
+
+        ShowTestToolbar(sample);
+        await Task.Delay(120);
+        if (_toolbar.IsLinkOrPathAvailable)
+        {
+            return new SmokeFailure(31, "普通文本不应显示链接/路径动作位");
+        }
+
+        var missingPath = Path.Combine(Path.GetTempPath(), $"zhiwei-smoke-missing-{Guid.NewGuid():N}.txt");
+        ShowTestToolbar(missingPath);
+        await Task.Delay(120);
+        if (_toolbar.IsLinkOrPathAvailable)
+        {
+            return new SmokeFailure(32, "不存在的路径不应显示链接/路径动作位");
+        }
+
+        ShowTestToolbar(sample);
+        await Task.Delay(80);
+        LogSmoke(
+            $"action routing linkSlot=true plainSlot=false missingPathSlot=false（不执行任何真实动作，仅校验识别/显示分流）");
+
         LogSmoke("step: mouse hook callback budget (max 1000us)");
         _mouseHook.EnableDiagnostics = true;
         var input = new InputSimulator();
@@ -464,7 +575,7 @@ public partial class App : Application
             return new SmokeFailure(25, "Esc 没有隐藏浮条");
         }
 
-        LogSmoke("PASS: 显示 → NOACTIVATE/TOOLWINDOW 样式 → DPI/工作区夹紧 → 不抢焦点 → 取词文本 → 回调 ≤1ms → Esc 隐藏");
+        LogSmoke("PASS: 显示 → NOACTIVATE/TOOLWINDOW 样式 → DPI/工作区夹紧 → 不抢焦点 → 取词文本 → 动作位识别分流 → 回调 ≤1ms → Esc 隐藏");
         return null;
     }
 

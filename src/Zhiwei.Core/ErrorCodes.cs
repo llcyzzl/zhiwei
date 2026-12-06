@@ -30,6 +30,11 @@ public static class ErrorCodes
     public const string AccessibleUnavailable = "ACCESSIBLE_UNAVAILABLE";
     public const string CaptureFailed = "CAPTURE_FAILED";
 
+    // 浮条动作执行（docs/01 §8.4）
+    public const string LinkInvalid = "LINK_INVALID";
+    public const string PathNotFound = "PATH_NOT_FOUND";
+    public const string ShellLaunchFailed = "SHELL_LAUNCH_FAILED";
+
     // 存储/配置
     public const string StorageError = "STORAGE_ERROR";
     public const string SecretStoreUnavailable = "SECRET_STORE_UNAVAILABLE";
@@ -42,6 +47,7 @@ public static class ErrorCodes
         AuthRequired, AuthInvalid, QuotaExceeded, RateLimited, BudgetSoftLimit,
         NetworkError, Timeout, ServerError, StreamInterrupted,
         ClipboardBusy, ClipboardRestoreFailed, UiaUnavailable, AccessibleUnavailable, CaptureFailed,
+        LinkInvalid, PathNotFound, ShellLaunchFailed,
         StorageError, SecretStoreUnavailable, ConfigInvalid,
     ];
 }
