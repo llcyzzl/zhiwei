@@ -57,6 +57,20 @@ public static class WindowInterop
     }
 
     /// <summary>
+    /// 面板关闭后把焦点还给打开面板前的窗口（docs/01 §9.5：失败静默，不重试、不抢占）。
+    /// </summary>
+    /// <returns>是否成功把前台切换过去。</returns>
+    public static bool TrySetForeground(nint hwnd)
+    {
+        if (hwnd == 0)
+        {
+            return false;
+        }
+
+        return NativeMethods.SetForegroundWindow(hwnd);
+    }
+
+    /// <summary>
     /// 以物理像素矩形定位窗口。可选直接显示；始终带 SWP_NOACTIVATE，保证浮条不抢焦点。
     /// </summary>
     public static void SetPositionNoActivate(nint hwnd, PixelRect rect, bool show)

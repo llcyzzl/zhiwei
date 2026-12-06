@@ -125,3 +125,24 @@ internal struct INPUT
     public uint type;
     public INPUTUNION u;
 }
+
+/// <summary>
+/// Win32 CREDENTIALW（凭据管理器条目）。仅在 CreateSecretStore/读取路径内使用；
+/// CredentialBlob 指向非托管内存，读取后必须 CredFree。
+/// </summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct CREDENTIAL
+{
+    public uint Flags;
+    public uint Type;
+    public nint TargetName;
+    public nint Comment;
+    public long LastWritten;
+    public uint CredentialBlobSize;
+    public nint CredentialBlob;
+    public uint Persist;
+    public uint AttributeCount;
+    public nint Attributes;
+    public nint TargetAlias;
+    public nint UserName;
+}

@@ -6,5 +6,8 @@
     <AssemblyName>Zhiwei.Core</AssemblyName>
     <Description>知微核心逻辑：取词抽象、识别器、动作、翻译/知乎接口、存储与预算。不依赖 WPF。</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Zhiwei.Core.Tests" />
+  </ItemGroup>
 
 </Project>

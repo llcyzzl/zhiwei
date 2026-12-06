@@ -111,6 +111,10 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     internal static extern nint GetForegroundWindow();
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetForegroundWindow(nint hWnd);
+
     [DllImport("user32.dll", SetLastError = true)]
     internal static extern uint GetWindowThreadProcessId(nint hWnd, out uint lpdwProcessId);
 
@@ -256,4 +260,32 @@ internal static class NativeMethods
 
         return AttachConsole(AttachParentProcess);
     }
+
+    // ============ advapi32：Windows 凭据管理器（Secret 存储，docs/02 §4）============
+
+    internal const uint CredTypeGeneric = 1;
+    internal const uint CredPersistLocalMachine = 2;
+    internal const int ErrorNotFound = 1168;
+
+    [DllImport("advapi32.dll", EntryPoint = "CredReadW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool CredReadW(
+        [MarshalAs(UnmanagedType.LPWStr)] string targetName,
+        uint type,
+        uint flags,
+        out nint credential);
+
+    [DllImport("advapi32.dll", EntryPoint = "CredWriteW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool CredWriteW(ref CREDENTIAL credential, uint flags);
+
+    [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool CredDeleteW(
+        [MarshalAs(UnmanagedType.LPWStr)] string targetName,
+        uint type,
+        uint flags);
+
+    [DllImport("advapi32.dll", EntryPoint = "CredFree", ExactSpelling = true)]
+    internal static extern void CredFree(nint buffer);
 }

@@ -327,6 +327,72 @@ public sealed class ClipboardService
         }
     }
 
+    /// <summary>
+    /// 把文本写入剪贴板（CF_UNICODETEXT）。用于「复制」按钮；失败时返回 false 并给出 Win32 错误码。
+    /// 只写不读，不触发任何取词逻辑。
+    /// </summary>
+    public bool TryPutText(string text, out int win32Error)
+    {
+        win32Error = 0;
+        if (string.IsNullOrEmpty(text))
+        {
+            return false;
+        }
+
+        if (!TryOpenClipboard(out win32Error))
+        {
+            return false;
+        }
+
+        try
+        {
+            if (!NativeMethods.EmptyClipboard())
+            {
+                win32Error = Marshal.GetLastWin32Error();
+                return false;
+            }
+
+            // CF_UNICODETEXT 需要以 UTF-16（含结尾 NUL）放入可移动全局内存。
+            var bytes = System.Text.Encoding.Unicode.GetBytes(text + "\0");
+            var handle = NativeMethods.GlobalAlloc(NativeMethods.GmemMoveable, (nuint)bytes.Length);
+            if (handle == 0)
+            {
+                win32Error = Marshal.GetLastWin32Error();
+                return false;
+            }
+
+            var pointer = NativeMethods.GlobalLock(handle);
+            if (pointer == 0)
+            {
+                win32Error = Marshal.GetLastWin32Error();
+                NativeMethods.GlobalFree(handle);
+                return false;
+            }
+
+            try
+            {
+                Marshal.Copy(bytes, 0, pointer, bytes.Length);
+            }
+            finally
+            {
+                NativeMethods.GlobalUnlock(handle);
+            }
+
+            if (NativeMethods.SetClipboardData(NativeMethods.CfUnicodeText, handle) == 0)
+            {
+                win32Error = Marshal.GetLastWin32Error();
+                NativeMethods.GlobalFree(handle);
+                return false;
+            }
+
+            return true;
+        }
+        finally
+        {
+            NativeMethods.CloseClipboard();
+        }
+    }
+
     private static bool TryOpenClipboard(out int win32Error)
     {
         for (var attempt = 0; attempt < OpenClipboardRetries; attempt++)
