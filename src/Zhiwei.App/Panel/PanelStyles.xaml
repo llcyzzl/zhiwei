@@ -224,4 +224,39 @@
         </Setter>
     </Style>
 
+
+    <!-- 搜索范围切换（知乎 / 全网） -->
+    <Style x:Key="PanelScopeChipStyle" TargetType="RadioButton">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Foreground" Value="{DynamicResource PanelSecondaryTextBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="ChipBorder"
+                            Background="Transparent"
+                            BorderBrush="{DynamicResource PanelDividerBrush}"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="9,2"
+                            Margin="0,0,6,0">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource PanelHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="ChipBorder" Property="Background" Value="{DynamicResource PanelAccentSoftBrush}" />
+                            <Setter TargetName="ChipBorder" Property="BorderBrush" Value="{DynamicResource PanelAccentBrush}" />
+                            <Setter Property="Foreground" Value="{DynamicResource PanelAccentBrush}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

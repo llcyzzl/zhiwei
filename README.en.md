@@ -27,7 +27,7 @@ A lightweight selection assistant for Windows 11: select text in any app, and a 
 | Selection toolbar | Appears next to the cursor after selecting text, never steals focus | ✅ done |
 | Open link | A URL selection shows "Open link"; click to open in the default browser | ✅ done |
 | Open path | A file/folder path selection shows "Open / Reveal in folder"; exe, bat and scripts are revealed only | ✅ done |
-| Search | Zhihu search / global search | partial: Zhihu search ✅, global search pending |
+| Search | Zhihu search / global search | ✅ done: switch between Zhihu and global inside the panel |
 | Dictionary & translation | Offline dictionary first; long text goes to an online engine and the engine is labeled | ✅ done (ECDICT offline + MyMemory online) |
 | Ask Zhihu | Streaming answer + source list + follow-ups | partial: streaming + sources ✅, follow-ups pending |
 | Settings | Zhihu Access Secret, engine choice, history toggle, blacklist | partial: Secret entry & storage ✅, rest planned |
@@ -71,7 +71,7 @@ Settings page (the Secret is stored in Windows Credential Manager):
 2. Run it. If the .NET 10 Desktop Runtime is missing, Windows shows a prompt — install it and retry.
 3. On first launch the settings page opens; optionally paste your Zhihu Access Secret (stored in Windows Credential Manager, never written to a config file).
 
-> The release is a **framework-dependent single-file exe** (scaffold: 0.20MB; the complete build adds the offline dictionary, so size depends on the release). It does not bundle the .NET runtime, hence the Desktop Runtime above.
+> The release is a **framework-dependent single-file exe** (currently 0.58MB including the offline dictionary and icon; size depends on the release). It does not bundle the .NET runtime, hence the Desktop Runtime above.
 
 ## Build from source
 
@@ -153,7 +153,7 @@ dotnet test zhiwei.slnx -c Release
 - [x] Toolbar window: NOACTIVATE positioning, click execution, outside-click/Esc hiding
 - [x] Smart actions: link/path recognition and execution boundaries
 - [x] Dictionary and translation: ECDICT offline dictionary + MyMemory online engine + engine labels
-- [x] Search and ask Zhihu: Zhihu search, streaming answers, clickable sources (global search and follow-ups pending)
+- [x] Search and ask Zhihu: Zhihu/global search switch, streaming answers, clickable sources (follow-ups pending)
 - [x] Settings page (Zhihu Secret entry/verify/delete), More action entry; history and optional autostart pending
 - [x] System tray & single instance (left-click main window, right-click menu, second launch wakes the running instance)
 - [ ] `--mock` mode, demo and submission materials

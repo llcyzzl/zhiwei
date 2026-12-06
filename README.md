@@ -27,7 +27,7 @@ Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠
 | 划词浮条 | 选中文字后光标旁出现动作条，不抢焦点 | ✅ 已完成 |
 | 打开链接 | 选中 URL 出现「打开链接」，点击后用默认浏览器打开 | ✅ 已完成 |
 | 打开路径 | 选中文件/目录路径出现「打开 / 在文件夹中显示」；exe、bat、脚本只定位 | ✅ 已完成 |
-| 搜索 | 知乎内搜索 / 全网搜索 | 部分完成：知乎搜索 ✅，全网搜索待接入 |
+| 搜索 | 知乎内搜索 / 全网搜索 | ✅ 完成：面板内切换知乎 / 全网 |
 | 词典与翻译 | 本地离线词典优先，长句在线翻译并标注引擎 | ✅ 已完成（ECDICT 离线词典 + MyMemory 在线翻译） |
 | 问知乎 | 直答流式回答 + 来源列表 + 追问 | 部分完成：流式回答与来源 ✅，追问待做 |
 | 设置 | 知乎 Access Secret、引擎选择、历史开关、黑名单 | 部分完成：Secret 录入与凭据存储 ✅，其余规划中 |
@@ -44,7 +44,7 @@ Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠
 <td align="center"><img src="assets/screenshots/panel-translate.png" alt="在线翻译卡：MyMemory" width="380"><br><sub>在线翻译卡（MyMemory）</sub></td>
 </tr>
 <tr>
-<td align="center"><img src="assets/screenshots/panel-search.png" alt="知乎搜索卡" width="380"><br><sub>知乎搜索卡</sub></td>
+<td align="center"><img src="assets/screenshots/panel-search.png" alt="知乎搜索卡" width="380"><br><sub>知乎搜索卡（知乎 / 全网切换）</sub></td>
 <td align="center"><img src="assets/screenshots/panel-ask.png" alt="问知乎直答卡" width="380"><br><sub>问知乎直答卡（流式 + 来源）</sub></td>
 </tr>
 </table>
@@ -70,7 +70,7 @@ Windows 11 上的轻量划词助手：在任意应用里选中一段文字，鼠
 2. 双击运行。首次启动如果没有 .NET 10 Desktop Runtime，Windows 会给出提示，按提示安装后重试。
 3. 首次启动进入设置页，可选填入知乎 Access Secret（存 Windows 凭据管理器，不写入配置文件）。
 
-> 发布物是 **framework-dependent 单文件 exe**（骨架实测 0.20MB；完整版含离线词典，体积以 Release 为准），不含 .NET 运行时，因此需要上面的 Desktop Runtime。
+> 发布物是 **framework-dependent 单文件 exe**（当前实测 0.58MB；含离线词典与图标，体积以 Release 为准），不含 .NET 运行时，因此需要上面的 Desktop Runtime。
 
 ## 从源码构建
 
@@ -152,7 +152,7 @@ dotnet test zhiwei.slnx -c Release
 - [x] 浮条窗口：NOACTIVATE 定位、点击执行、外部点击/Esc 隐藏
 - [x] 智能动作：链接/路径识别与执行边界
 - [x] 词典与翻译：ECDICT 离线词典 + MyMemory 在线引擎 + 引擎标注
-- [x] 搜索与问知乎：知乎搜索、直答流式、来源可点（全网搜索与追问待补）
+- [x] 搜索与问知乎：知乎/全网搜索切换、直答流式、来源可点（追问待补）
 - [x] 设置页（知乎 Secret 录入/验证/删除）、更多动作入口；历史、开机自启（可选）待做
 - [x] 托盘常驻与单实例（左键开主窗口、右键菜单、二次启动唤醒）
 - [ ] `--mock` 模式、演示与提交材料

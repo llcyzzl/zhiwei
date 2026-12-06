@@ -5,8 +5,8 @@ using Zhiwei.Core.Contracts;
 namespace Zhiwei.App.Panel.Cards;
 
 /// <summary>
-/// 知乎搜索卡：默认搜索知乎内容（<see cref="SearchScope.Zhihu"/>），最多展示 10 条结果。
-/// 标题可点击交给 App 打开，摘要截断为 2 行以内。
+/// 搜索卡：默认搜索知乎站内内容（<see cref="SearchScope.Zhihu"/>），可切换到全网（<see cref="SearchScope.Global"/>），
+/// 最多展示 10 条结果。标题可点击交给 App 打开，摘要截断为 2 行以内。
 /// </summary>
 public partial class SearchCard : UserControl, IPanelCard
 {
@@ -23,12 +23,15 @@ public partial class SearchCard : UserControl, IPanelCard
 
     private CancellationTokenSource? _cancellation;
     private string _text = string.Empty;
+    private SearchScope _scope = SearchScope.Zhihu;
+    private bool _scopeReady;
 
     public SearchCard(ResultPanelDependencies dependencies)
     {
         ArgumentNullException.ThrowIfNull(dependencies);
         _dependencies = dependencies;
         InitializeComponent();
+        _scopeReady = true;
     }
 
     /// <inheritdoc />
@@ -66,7 +69,7 @@ public partial class SearchCard : UserControl, IPanelCard
 
         try
         {
-            var results = await _dependencies.Search.SearchAsync(trimmed, SearchScope.Zhihu, token);
+            var results = await _dependencies.Search.SearchAsync(trimmed, _scope, token);
             if (!IsCurrent(source))
             {
                 return;
@@ -100,6 +103,37 @@ public partial class SearchCard : UserControl, IPanelCard
         catch (Exception exception) when (!token.IsCancellationRequested)
         {
             ShowError(PanelErrorMapper.FromException(exception));
+        }
+    }
+
+    /// <summary>切换知乎站内 / 全网后，用当前文本重新查询。</summary>
+    private async void OnScopeChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_scopeReady)
+        {
+            return;
+        }
+
+        var next = GlobalScopeButton.IsChecked == true ? SearchScope.Global : SearchScope.Zhihu;
+        if (next == _scope)
+        {
+            return;
+        }
+
+        _scope = next;
+        var text = _text;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return;
+        }
+
+        try
+        {
+            await LoadAsync(text);
+        }
+        catch (Exception)
+        {
+            // LoadAsync 内部已把异常映射为错误卡；这里只防御异步事件处理器漏出的异常。
         }
     }
 

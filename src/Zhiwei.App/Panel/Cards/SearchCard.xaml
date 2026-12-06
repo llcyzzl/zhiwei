@@ -3,8 +3,31 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Focusable="True"
              SnapsToDevicePixels="True">
-    <!-- 搜索卡：最多 10 条知乎结果（标题可点、摘要 2 行、作者 + 分隔线）。 -->
+    <!-- 搜索卡：最多 10 条结果（标题可点、摘要 2 行、作者 + 分隔线），可在知乎站内 / 全网间切换。 -->
     <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- 搜索范围：知乎站内 / 全网（含站外来源） -->
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <RadioButton x:Name="ZhihuScopeButton"
+                         Content="知乎"
+                         GroupName="SearchScope"
+                         Style="{DynamicResource PanelScopeChipStyle}"
+                         IsChecked="True"
+                         Checked="OnScopeChanged"
+                         ToolTip="仅搜索知乎站内内容" />
+            <RadioButton x:Name="GlobalScopeButton"
+                         Content="全网"
+                         GroupName="SearchScope"
+                         Style="{DynamicResource PanelScopeChipStyle}"
+                         Checked="OnScopeChanged"
+                         ToolTip="搜索全网网页来源（含知乎）" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
         <!-- 加载骨架（3 条） -->
         <StackPanel x:Name="LoadingPanel" Visibility="Collapsed">
             <StackPanel Margin="0,0,0,14">
@@ -101,5 +124,6 @@
                         Click="OnRetryClicked" />
             </StackPanel>
         </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>
