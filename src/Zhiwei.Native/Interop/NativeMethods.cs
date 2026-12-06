@@ -288,4 +288,71 @@ internal static class NativeMethods
 
     [DllImport("advapi32.dll", EntryPoint = "CredFree", ExactSpelling = true)]
     internal static extern void CredFree(nint buffer);
+
+    // ============ shell32/user32：托盘图标与右键菜单（设置/退出入口，docs/03 §3）============
+
+    internal const uint NimAdd = 0;
+    internal const uint NimModify = 1;
+    internal const uint NimDelete = 2;
+    internal const uint NimSetVersion = 4;
+
+    internal const uint NifMessage = 0x00000001;
+    internal const uint NifIcon = 0x00000002;
+    internal const uint NifTip = 0x00000004;
+    internal const uint NifShowTip = 0x00000080;
+
+    /// <summary>NOTIFYICON_VERSION_4：回调消息放在 lParam 高 16 位。</summary>
+    internal const uint NotifyIconVersion4 = 4;
+
+    internal const uint WmNull = 0x0000;
+
+    // 托盘回调消息（NOTIFYICON_VERSION_4 下位于 lParam 高 16 位；与既有 WM_ 常量数值一致）
+    internal const int WmContextMenu = 0x007B;
+    internal const int WmRButtonUpTray = 0x0205;
+    internal const int WmLButtonDblClkTray = 0x0203;
+
+    /// <summary>WM_USER+0：NOTIFYICON_VERSION_4 下左键激活（单击/双击均会发）。</summary>
+    internal const int NinSelect = 0x0400;
+    internal const int NinKeySelect = 0x0401;
+
+    internal const uint MfSeparator = 0x00000800;
+    internal const uint MfGrayed = 0x00000001;
+    internal const uint MfChecked = 0x00000008;
+
+    internal const uint TpmRightButton = 0x0002;
+    internal const uint TpmReturnCmd = 0x0100;
+
+    [DllImport("shell32.dll", EntryPoint = "Shell_NotifyIconW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool Shell_NotifyIconW(uint message, ref NOTIFYICONDATA data);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    internal static extern uint ExtractIconExW(
+        [MarshalAs(UnmanagedType.LPWStr)] string filePath,
+        int iconIndex,
+        out nint largeIcon,
+        out nint smallIcon,
+        uint iconCount);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DestroyIcon(nint hIcon);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern nint CreatePopupMenu();
+
+    [DllImport("user32.dll", EntryPoint = "AppendMenuW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool AppendMenuW(nint hMenu, uint flags, nuint itemId, string? newItem);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool DestroyMenu(nint hMenu);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern int TrackPopupMenuEx(nint hMenu, uint flags, int x, int y, nint hWnd, nint tpmParams);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool PostMessageW(nint hWnd, uint message, nint wParam, nint lParam);
 }

@@ -16,6 +16,39 @@ internal struct POINT
     }
 }
 
+/// <summary>
+/// NOTIFYICONDATAW：托盘图标注册/更新/删除。字段按 Win32 完整布局声明，
+/// cbSize 由调用方填 <see cref="System.Runtime.InteropServices.Marshal.SizeOf{T}"/> 结果。
+/// </summary>
+[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+internal struct NOTIFYICONDATA
+{
+    public uint cbSize;
+    public nint hWnd;
+    public uint uID;
+    public uint uFlags;
+    public uint uCallbackMessage;
+    public nint hIcon;
+
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+    public string szTip;
+
+    public uint dwState;
+    public uint dwStateMask;
+
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)]
+    public string szInfo;
+
+    public uint uTimeoutOrVersion;
+
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+    public string szInfoTitle;
+
+    public uint dwInfoFlags;
+    public Guid guidItem;
+    public nint hBalloonIcon;
+}
+
 /// <summary>Win32 RECT（物理像素）。</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct RECT

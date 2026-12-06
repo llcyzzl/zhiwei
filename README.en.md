@@ -31,10 +31,11 @@ A lightweight selection assistant for Windows 11: select text in any app, and a 
 | Dictionary & translation | Offline dictionary first; long text goes to an online engine and the engine is labeled | ✅ done (ECDICT offline + MyMemory online) |
 | Ask Zhihu | Streaming answer + source list + follow-ups | partial: streaming + sources ✅, follow-ups pending |
 | Settings | Zhihu Access Secret, engine choice, history toggle, blacklist | partial: Secret entry & storage ✅, rest planned |
+| Tray & single instance | Lives in the system tray (left-click opens the main window, right-click menu); a second launch wakes the running instance | ✅ done |
 
 > Version `0.1.0`: the full select → toolbar → result panel flow works, and Zhihu search, streaming answers and online translation are live-tested;
 > the Zhihu Access Secret can be entered in Settings and stored in Windows Credential Manager.
-> Follow-ups, history, tray and the IAccessible fallback are still on the roadmap.
+> Follow-ups, history and the IAccessible fallback are still on the roadmap.
 
 ## Preview
 
@@ -153,7 +154,8 @@ dotnet test zhiwei.slnx -c Release
 - [x] Smart actions: link/path recognition and execution boundaries
 - [x] Dictionary and translation: ECDICT offline dictionary + MyMemory online engine + engine labels
 - [x] Search and ask Zhihu: Zhihu search, streaming answers, clickable sources (global search and follow-ups pending)
-- [x] Settings page (Zhihu Secret entry/verify/delete), More action entry; history, tray, optional autostart pending
+- [x] Settings page (Zhihu Secret entry/verify/delete), More action entry; history and optional autostart pending
+- [x] System tray & single instance (left-click main window, right-click menu, second launch wakes the running instance)
 - [ ] `--mock` mode, demo and submission materials
 
 ## Contributing

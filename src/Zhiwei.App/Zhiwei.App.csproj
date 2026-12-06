@@ -18,12 +18,18 @@
           Condition="Exists('$(MSBuildThisFileDirectory)..\..\artifacts\dict\LICENSE.ecdict.txt')" />
   </ItemGroup>
 
+  <!-- 应用图标：仓库根 assets/zhiwei.ico，同时嵌入 exe（托盘/任务栏）与 WPF 资源（窗口图标）。 -->
+  <ItemGroup>
+    <Resource Include="$(MSBuildThisFileDirectory)..\..\assets\zhiwei.ico" Link="assets\zhiwei.ico" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
     <AssemblyName>zhiwei</AssemblyName>
     <RootNamespace>Zhiwei.App</RootNamespace>
+    <ApplicationIcon>$(MSBuildThisFileDirectory)..\..\assets\zhiwei.ico</ApplicationIcon>
 
     <!-- 产品元数据 -->
     <Version>0.1.0</Version>

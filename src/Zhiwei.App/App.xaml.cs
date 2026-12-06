@@ -51,6 +51,13 @@ public partial class App : Application
     private int _captureInProgress;
     private bool _smokeTest;
     private bool _shuttingDown;
+    private TrayIcon? _tray;
+    private nint _trayIconHandle;
+    private HwndSource? _trayHookSource;
+    private HwndSourceHook? _trayHook;
+    private Mutex? _instanceMutex;
+    private EventWaitHandle? _instanceActivation;
+    private Thread? _instanceListener;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -65,6 +72,16 @@ public partial class App : Application
             NativePlatform.TryAttachParentConsole();
         }
 
+        // 单实例：二次启动只通知已有实例显示主窗口，然后立即退出。
+        // 冒烟/截图等自动化参数允许并存，避免与正在运行的实例互相干扰。
+        if (!_smokeTest
+            && !HasArgument(e.Args, PanelCaptureArgument)
+            && !TryStartSingleInstance())
+        {
+            Shutdown(0);
+            return;
+        }
+
         _toolbar = new ToolbarWindow();
         _toolbar.ActionRequested += OnToolbarActionRequested;
         _toolbar.IsVisibleChanged += OnToolbarVisibilityChanged;
@@ -72,6 +89,7 @@ public partial class App : Application
 
         CreateMouseHook();
         CreateEscapeHook();
+        CreateTrayIcon();
 
         if (showMain)
         {
@@ -113,6 +131,24 @@ public partial class App : Application
     {
         _shuttingDown = true;
 
+        // 先撤托盘图标（依赖浮条窗口句柄，须在窗口关闭前处理）。
+        try
+        {
+            if (_trayHookSource is not null && _trayHook is not null)
+            {
+                _trayHookSource.RemoveHook(_trayHook);
+            }
+
+            _tray?.Dispose();
+            _tray = null;
+            TrayIcon.DestroyIcon(_trayIconHandle);
+            _trayIconHandle = 0;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[app] tray dispose failed: {ex}");
+        }
+
         try
         {
             if (_toolbar is not null)
@@ -150,6 +186,18 @@ public partial class App : Application
         catch (Exception ex)
         {
             Trace.TraceError($"[app] services dispose failed: {ex}");
+        }
+
+        try
+        {
+            _instanceActivation?.Dispose();
+            _instanceActivation = null;
+            _instanceMutex?.Dispose();
+            _instanceMutex = null;
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[app] single-instance dispose failed: {ex}");
         }
 
         base.OnExit(e);
@@ -190,8 +238,18 @@ public partial class App : Application
     {
         if (_mainWindow is not null)
         {
-            _mainWindow.Show();
+            if (!_mainWindow.IsVisible)
+            {
+                _mainWindow.Show();
+            }
+
+            if (_mainWindow.WindowState == WindowState.Minimized)
+            {
+                _mainWindow.WindowState = WindowState.Normal;
+            }
+
             _mainWindow.Activate();
+            WindowInterop.TrySetForeground(new WindowInteropHelper(_mainWindow).Handle);
             return;
         }
 
@@ -200,14 +258,200 @@ public partial class App : Application
         _mainWindow.Closed += (_, _) =>
         {
             _mainWindow = null;
-            if (!_shuttingDown)
+            if (_shuttingDown)
             {
-                // 无托盘/单实例骨架：关闭主窗口即退出，避免留下不可见进程。
+                return;
+            }
+
+            if (_tray is null)
+            {
+                // 托盘不可用：关闭主窗口即退出，避免留下不可见进程。
                 Shutdown();
+            }
+            else
+            {
+                Trace.WriteLine("[app] 主窗口关闭：知微仍在托盘运行（右键托盘图标可退出）");
             }
         };
         _mainWindow.Show();
         _mainWindow.Activate();
+    }
+
+    // ===================== 单实例 + 系统托盘 =====================
+
+    private const string InstanceMutexName = "Local\\zhiwei.single-instance";
+    private const string InstanceActivationName = "Local\\zhiwei.single-instance.activate";
+    private const uint TrayMenuOpenMainWindow = 1;
+    private const uint TrayMenuOpenSettings = 2;
+    private const uint TrayMenuExit = 3;
+
+    /// <summary>获取单实例锁；若已有实例在运行则发出激活信号并返回 false。</summary>
+    private bool TryStartSingleInstance()
+    {
+        try
+        {
+            _instanceMutex = new Mutex(initiallyOwned: true, InstanceMutexName, out var createdNew);
+            if (!createdNew)
+            {
+                _instanceMutex.Dispose();
+                _instanceMutex = null;
+                using var existing = EventWaitHandle.OpenExisting(InstanceActivationName);
+                existing.Set();
+                Trace.WriteLine("[instance] 已有实例在运行，已请求其显示主窗口，本实例退出。");
+                return false;
+            }
+
+            _instanceActivation = new EventWaitHandle(false, EventResetMode.AutoReset, InstanceActivationName);
+            _instanceListener = new Thread(InstanceListenerLoop)
+            {
+                IsBackground = true,
+                Name = "zhiwei-instance-activation",
+            };
+            _instanceListener.Start();
+            Trace.WriteLine("[instance] 单实例锁已获取");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            // 取不到锁（如受限环境）时按多实例继续，不阻断产品功能。
+            Trace.TraceWarning($"[instance] 单实例初始化失败，按多实例继续：{ex.Message}");
+            return true;
+        }
+    }
+
+    private void InstanceListenerLoop()
+    {
+        var activation = _instanceActivation;
+        if (activation is null)
+        {
+            return;
+        }
+
+        while (!_shuttingDown)
+        {
+            try
+            {
+                if (!activation.WaitOne(1000))
+                {
+                    continue;
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"[instance] 等待激活信号失败：{ex.Message}");
+                return;
+            }
+
+            try
+            {
+                Dispatcher.BeginInvoke(new Action(ShowMainWindow));
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceWarning($"[instance] 激活主窗口失败：{ex.Message}");
+                return;
+            }
+        }
+    }
+
+    /// <summary>创建系统托盘图标（左键显示主窗口、右键弹菜单）。</summary>
+    private void CreateTrayIcon()
+    {
+        if (!NativePlatform.IsWindows || _toolbar is null || _tray is not null)
+        {
+            return;
+        }
+
+        try
+        {
+            var hwnd = new WindowInteropHelper(_toolbar).Handle;
+            if (hwnd == 0)
+            {
+                Trace.TraceWarning("[tray] 浮条窗口句柄尚未创建，跳过托盘图标");
+                return;
+            }
+
+            var executablePath = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(executablePath))
+            {
+                _trayIconHandle = TrayIcon.LoadExecutableIcon(executablePath);
+            }
+
+            _tray = new TrayIcon(hwnd, TrayIcon.DefaultCallbackMessage, _trayIconHandle, "知微 zhiwei · 划词即问");
+            _trayHookSource = HwndSource.FromHwnd(hwnd);
+            if (_trayHookSource is not null)
+            {
+                _trayHook = OnTrayWndMessage;
+                _trayHookSource.AddHook(_trayHook);
+            }
+
+            if (!_tray.Show())
+            {
+                _tray.Dispose();
+                _tray = null;
+                Trace.TraceWarning("[tray] 托盘图标创建失败，关闭主窗口将退出程序");
+            }
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceError($"[tray] 创建托盘图标异常：{ex}");
+            _tray = null;
+        }
+    }
+
+    private nint OnTrayWndMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (_tray is null || msg != _tray.CallbackMessage)
+        {
+            return 0;
+        }
+
+        handled = true;
+        switch (TrayIcon.GetNotificationKind(lParam))
+        {
+            case TrayNotificationKind.Activate:
+                _tray?.SetToolTip("知微 zhiwei · 划词即问");
+                ShowMainWindow();
+                break;
+
+            case TrayNotificationKind.ContextMenu:
+                ShowTrayMenu(hwnd);
+                break;
+        }
+
+        return 0;
+    }
+
+    private void ShowTrayMenu(nint ownerHwnd)
+    {
+        var itemIds = new List<TrayMenuItem>
+        {
+            new(TrayMenuOpenMainWindow, "打开知微", IsDefault: true),
+            new(TrayMenuOpenSettings, "设置…"),
+            new(0, string.Empty, IsSeparator: true),
+            new(TrayMenuExit, "退出"),
+        };
+
+        var selected = TrayIcon.ShowContextMenu(ownerHwnd, itemIds);
+        switch (selected)
+        {
+            case TrayMenuOpenMainWindow:
+                ShowMainWindow();
+                break;
+
+            case TrayMenuOpenSettings:
+                ShowSettingsWindow();
+                break;
+
+            case TrayMenuExit:
+                _shuttingDown = true;
+                Shutdown();
+                break;
+        }
     }
 
     // ===================== 取词流水线 =====================

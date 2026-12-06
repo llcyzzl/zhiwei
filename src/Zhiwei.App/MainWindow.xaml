@@ -8,6 +8,7 @@
         Background="#0F1115"
         Foreground="#F2F4F8"
         FontFamily="Microsoft YaHei UI, Segoe UI"
+        Icon="pack://application:,,,/assets/zhiwei.ico"
         PreviewKeyDown="OnPreviewKeyDown">
     <Grid Margin="36">
         <StackPanel>
