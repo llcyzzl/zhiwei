@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Zhiwei.Native</RootNamespace>
+    <AssemblyName>Zhiwei.Native</AssemblyName>
+    <Description>知微 Windows 原生层：UIA/IAccessible/剪贴板/全局钩子/窗口样式的 P/Invoke 与 COM 封装。</Description>
+  </PropertyGroup>
+
+</Project>

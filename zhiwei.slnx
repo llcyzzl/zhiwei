@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Zhiwei.App/Zhiwei.App.csproj" />
+    <Project Path="src/Zhiwei.Core/Zhiwei.Core.csproj" />
+    <Project Path="src/Zhiwei.Native/Zhiwei.Native.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Zhiwei.Core.Tests/Zhiwei.Core.Tests.csproj" />
+  </Folder>
+</Solution>

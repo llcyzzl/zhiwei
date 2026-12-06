@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Zhiwei.Core\Zhiwei.Core.csproj" />
+    <ProjectReference Include="..\Zhiwei.Native\Zhiwei.Native.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>zhiwei</AssemblyName>
+    <RootNamespace>Zhiwei.App</RootNamespace>
+
+    <!-- 产品元数据 -->
+    <Version>0.1.0</Version>
+    <Authors>zhiwei contributors</Authors>
+    <Company>zhiwei</Company>
+    <Product>知微 zhiwei</Product>
+    <Description>Windows 11 轻量划词助手：选中文字，原地搜索、翻译、打开链接/路径、问知乎。</Description>
+    <Copyright>Copyright (c) 2026 zhiwei contributors</Copyright>
+    <NeutralLanguage>zh-Hans</NeutralLanguage>
+
+    <!-- 单文件发布（framework-dependent，D-036 ①） -->
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>false</SelfContained>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+</Project>

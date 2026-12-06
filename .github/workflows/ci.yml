@@ -1,0 +1,25 @@
+name: ci
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore zhiwei.slnx
+
+      - name: Build (warnings as errors)
+        run: dotnet build zhiwei.slnx -c Release --no-restore -warnaserror
+
+      - name: Test
+        run: dotnet test zhiwei.slnx -c Release --no-build
